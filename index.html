@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="grokbot-version" content="2">
+<meta name="grokbot-version" content="3">
 <title>GROKBOT Terminal</title>
 <meta name="claude:search" content="A dark trading-floor terminal where a team of AI bots scans four trading floors (Pump.fun, Robinhood, FOMO and Hyperliquid), checks six safety rules before every paper trade, and tunes its own settings after each result. It looks like a neon-red isometric office with desks, monitors, a big main screen chart, a balance readout, an analysis chart and an activity feed. Also called a crypto bot dashboard or memecoin paper trading simulator.">
 <script type="application/json" id="claude-artifacts-manifest">{"desktop":{"permissions":[]}}</script>
@@ -50,9 +50,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .side{display:flex;flex-direction:column;gap:10px}
 .scene{position:relative;border-radius:12px;overflow:hidden;background:#101116;aspect-ratio:1000/520}
 .scene svg{position:absolute;inset:0;width:100%;height:100%}
-.bob{animation:bob 2.6s ease-in-out infinite}.bob2{animation-delay:-1.3s}
-@keyframes bob{50%{transform:translateY(-5px)}}
-@media (prefers-reduced-motion:reduce){.bob{animation:none}}
 .scan{display:flex;flex-direction:column;gap:6px}
 #scanList{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 .scan h3{font-size:13px;color:var(--mute);font-weight:600;display:flex;justify-content:space-between}
@@ -321,7 +318,7 @@ function openWS() {
   try {
     ws = new WebSocket('wss://api.hyperliquid.xyz/ws');
     ws.onopen = () => ws.send(JSON.stringify({method: 'subscribe', subscription: {type: 'allMids'}}));
-    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.channel === 'allMids') { Object.assign(MIDS, m.data.mids); midsAt = Date.now(); } };
+    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.channel === 'allMids') { Object.assign(MIDS, m.data.mids); midsAt = Date.now(); onMids(); } };
     ws.onclose = () => setTimeout(openWS, 4000);
   } catch {}
 }
@@ -329,6 +326,10 @@ async function pollMids() { if (Date.now() - midsAt < 8000) return; try { Object
 const hlName = s => MIDS[s] != null ? s : MIDS['k' + s] != null ? 'k' + s : null;
 const hlPx = s => { const n = hlName(s); return n ? +MIDS[n] / (n === s ? 1 : 1000) : null; };
 
+function onMids() {
+  for (const p of S.pos) if (p.floor === 'hyperliquid' || p.floor === 'robinhood') { const v = hlPx(p.sym); if (v) { p.px = v; setPT(p.id, v); } }
+  for (const f of ['hyperliquid', 'robinhood']) for (const c of cands[f] || []) { const v = hlPx(c.sym); if (v) { c.price = v; setPT(c.id, v); } }
+}
 function fromPair(p, floor, source) {
   const h1 = p.txns?.h1 || {};
   return {id: p.baseToken.address, pool: p.pairAddress, floor, source, sym: (p.baseToken.symbol || '?').toUpperCase().slice(0, 10), name: p.baseToken.name || '',
@@ -397,7 +398,7 @@ async function refreshQuotes() {
   if (!MODE.live) { for (const p of S.pos) { const t = simFind(p.id); if (t) p.px = t.price; } return; }
   pollMids();
   const sol = S.pos.filter(p => p.floor === 'pumpfun' || p.floor === 'fomo');
-  if (sol.length) try { for (const p of await dsTokens(sol.map(p => p.id), 2500)) { const q = sol.find(x => x.id === p.baseToken.address); if (q && +p.priceUsd > 0) q.px = +p.priceUsd; } } catch (e) { log('err', 'Quote failed', e.message); }
+  if (sol.length) try { for (const p of await dsTokens(sol.map(p => p.id), 2500)) { const q = sol.find(x => x.id === p.baseToken.address); if (q && +p.priceUsd > 0) { q.px = +p.priceUsd; setPT(q.id, q.px); } } } catch (e) { log('err', 'Quote failed', e.message); }
   const other = S.pos.filter(p => p.floor === 'hyperliquid' || p.floor === 'robinhood');
   const need = other.filter(p => !hlPx(p.sym));
   if (need.length) try { const q = await getJ(`${CGU}/simple/price?vs_currencies=usd&ids=${need.map(p => p.id).join(',')}`, 30000); for (const p of need) if (q[p.id]?.usd) p.px = q[p.id].usd; } catch {}
@@ -487,6 +488,7 @@ function buy(c, an) {
   S.cash -= size;
   const bot = TEAM[S.pos.length % TEAM.length];
   S.pos.push({id: c.id, pool: c.pool, sym: c.sym, floor: c.floor, qty: size / entry, entry, px: c.price, peak: c.price, at: S.clock, cost: size, bot: bot.k, spark: [c.price], h1: c.h1, score: an.score});
+  crew('RK', HOME(Math.min(5, S.pos.length - 1)), `bought ${c.sym} · 10%`, 3600);
   log('buy', `Bought ${c.sym}`, `${FLOORS[c.floor].name} · score ${an.score} · ${an.by}: ${an.reason}`, c.floor);
 }
 function sell(p, why) {
@@ -497,6 +499,7 @@ function sell(p, why) {
     S.losses[p.id] = (S.losses[p.id] || 0) + 1;
     if (S.losses[p.id] >= S.rules.maxLosses) log('rule', `${p.sym} is out`, `rule 5 · ${S.losses[p.id]} losses on this coin`, p.floor);
   }
+  crew('RV', 'radar', `${p.sym} ${pct(pp)}`, 3600); crew('RK', 'rocket', `sold ${p.sym}`, 2600);
   log(pnl >= 0 ? 'sell' : 'loss', `Sold ${p.sym}`, `${pct(pp)} · ${why}`, p.floor);
   review(p.floor);
 }
@@ -529,6 +532,7 @@ function review(f) {
   if (slHits.length >= 2 && slHits.reduce((a, t) => a + t.h1, 0) / slHits.length > P.rocketH1 * .5)
     set('rocketH1', Math.max(10, Math.round(P.rocketH1 * .8)), 'stopped out after buying into big hourly moves, rocket limit tightened');
   if (slHits.length >= 3) set('sl', Math.max(FLOORS[f].sl * .5, P.sl * .9), 'too many full stop losses, stop tightened');
+  crew('RV', 'board', ch.length ? 'tuning settings…' : 'no change needed', 3600);
   log('learn', ch.length ? `Reviewer tuned ${FLOORS[f].name}` : `Reviewer checked ${FLOORS[f].name}`, ch.length ? ch.join(', ') : `${wins.length}/4 wins, no change`, f);
   if (MODE.grok && T.length % 8 === 0) grokReview(f, T.slice(-8));
 }
@@ -554,6 +558,7 @@ async function scout(f) {
   try { await scoutInner(f); } finally { scouting = false; }
 }
 async function scoutInner(f) {
+  crew('SC', 'rack', `scanning ${FLOORS[f].name}…`, 2500, true);
   let list;
   try { list = await scan(f); } catch (e) { log('err', `Scan failed on ${FLOORS[f].name}`, e.message, f); return; }
   const held = new Set(S.pos.map(p => p.id));
@@ -564,12 +569,14 @@ async function scoutInner(f) {
   cands[f] = list;
   const key = (c, s) => c.id + s, fresh = (k, mins) => !S.seen[k] || S.clock - S.seen[k] > mins * 60000;
   for (const c of list) {
-    if (c.status === 'drop') { const r = c.rules.find(x => !x.ok); if (fresh(key(c, 'd' + r.n), 30)) { S.seen[key(c, 'd' + r.n)] = S.clock; log('rule', `Dropped ${c.sym}`, `rule ${r.n} · ${r.d}`, f); } }
+    if (c.status === 'drop') { const r = c.rules.find(x => !x.ok); if (fresh(key(c, 'd' + r.n), 30)) { S.seen[key(c, 'd' + r.n)] = S.clock; log('rule', `Dropped ${c.sym}`, `rule ${r.n} · ${r.d}`, f); crew('GK', 'board', `${c.sym}: rule ${r.n} ✕`, 2600, true); } }
   }
   if (!S.running) return;
   for (const c of list.filter(c => c.status === 'pass')) {
     if (S.pos.length >= 5 || S.cash < equity() * .05) break;
+    crew('GK', 'board', `${c.sym}: 6/6 ✓`, 2600);
     const an = await analyze(c); c.an = an;
+    crew('GR', 'screen', `${c.sym}: score ${an.score}`, 3200);
     if (an.score >= S.p[f].minScore) { buy(c, an); c.status = 'buy'; }
     else if (fresh(key(c, 'w'), 20)) { S.seen[key(c, 'w')] = S.clock; log('pass', `Passed ${c.sym}`, `6/6 rules · score ${an.score} < ${S.p[f].minScore} · on watch`, f); }
   }
@@ -583,11 +590,28 @@ function autoRotate() {
 }
 
 // ---------- drawing ----------
-function candleSVG(k, x, y, w, h, up = '#3ee08f', dn = '#ff3b4f') {
+const CS = {};
+function candleSVG(k, x, y, w, h, live, up = '#3ee08f', dn = '#ff3b4f') {
+  if (live) delete CS[live.pfx];
   if (!k.length) return `<text x="${x + w / 2}" y="${y + h / 2}" fill="#777" font-size="14" text-anchor="middle">waiting for candles</text>`;
-  const hi = Math.max(...k.map(c => c.h)), lo = Math.min(...k.map(c => c.l)), sy = v => y + (hi - v) / (hi - lo || 1) * h, bw = w / k.length;
-  return k.map((c, i) => { const cx = x + i * bw + bw / 2, col = c.c >= c.o ? up : dn, t = sy(Math.max(c.o, c.c)), b = sy(Math.min(c.o, c.c));
-    return `<line x1="${cx}" x2="${cx}" y1="${sy(c.h)}" y2="${sy(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${cx - bw * .32}" y="${t}" width="${Math.max(1, bw * .64)}" height="${Math.max(1, b - t)}" fill="${col}"/>`; }).join('');
+  const hi0 = Math.max(...k.map(c => c.h)), lo0 = Math.min(...k.map(c => c.l)), pad = (hi0 - lo0 || hi0 * .01) * .08, hi = hi0 + pad, lo = lo0 - pad, sy = v => y + (hi - v) / (hi - lo || 1) * h, bw = w / k.length;
+  if (live) { const L = k.at(-1), pfx = live.pfx; CS[pfx] = {key: live.key, x, y, w, h, hi, lo, o: L.o, hh: L.h, ll: L.l, cx: x + (k.length - 1) * bw + bw / 2, bw, up, dn};
+    k = k.slice(0, -1);
+    return k.map(cdl).join('') + `<line id="${pfx}W" stroke-width="1"/><rect id="${pfx}B"/><line id="${pfx}L" x1="${x}" x2="${x + w}" stroke="#ffffff55" stroke-dasharray="3 3"/><g id="${pfx}T"><rect x="-2" y="-9" width="${live.tagW || 70}" height="16" rx="4" fill="#ff3b4f"/><text x="${(live.tagW || 70) / 2 - 2}" y="3" fill="#fff" font-size="10" text-anchor="middle"></text></g>`; }
+  return k.map(cdl).join('');
+  function cdl(c, i) {
+    const cx = x + i * bw + bw / 2, col = c.c >= c.o ? up : dn, t = sy(Math.max(c.o, c.c)), b = sy(Math.min(c.o, c.c));
+    return `<line x1="${cx}" x2="${cx}" y1="${sy(c.h)}" y2="${sy(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${cx - bw * .32}" y="${t}" width="${Math.max(1, bw * .64)}" height="${Math.max(1, b - t)}" fill="${col}"/>`; }
+}
+function liveCandle(pfx, root) {
+  const C = CS[pfx]; if (!C) return; const pv = PT[C.key]?.v; if (!pv) return;
+  const q = id => root.querySelector('#' + pfx + id), W = q('W'); if (!W) return;
+  const sy = v => clamp(C.y + (C.hi - v) / (C.hi - C.lo || 1) * C.h, C.y, C.y + C.h), col = pv >= C.o ? C.up : C.dn;
+  const t = sy(Math.max(C.o, pv)), b = sy(Math.min(C.o, pv));
+  W.setAttribute('x1', C.cx); W.setAttribute('x2', C.cx); W.setAttribute('y1', sy(Math.max(C.hh, pv))); W.setAttribute('y2', sy(Math.min(C.ll, pv))); W.setAttribute('stroke', col);
+  const B = q('B'); B.setAttribute('x', C.cx - C.bw * .32); B.setAttribute('width', Math.max(1.5, C.bw * .64)); B.setAttribute('y', t); B.setAttribute('height', Math.max(1, b - t)); B.setAttribute('fill', col);
+  const yy = sy(pv); q('L').setAttribute('y1', yy); q('L').setAttribute('y2', yy);
+  const T = q('T'); T.setAttribute('transform', `translate(${C.x + C.w - 70} ${yy})`); T.firstElementChild.setAttribute('fill', col); const tx = T.lastElementChild, s = px(pv); if (tx.textContent !== s) tx.textContent = s;
 }
 function lineSVG(v, x, y, w, h, col, fill) {
   if (v.length < 2) return '';
@@ -595,14 +619,37 @@ function lineSVG(v, x, y, w, h, col, fill) {
   const d = 'M' + pts.map(p => p.map(n => n.toFixed(1)).join(',')).join('L');
   return (fill ? `<path d="${d}L${x + w},${y + h}L${x},${y + h}Z" fill="${col}" opacity=".12"/>` : '') + `<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
 }
-function ghost(x, y, col, cls) {
-  return `<g class="bob ${cls}" style="transform-box:fill-box"><g transform="translate(${x} ${y})"><ellipse cx="0" cy="30" rx="16" ry="4" fill="#000" opacity=".4"/><path d="M-14 22V2a14 14 0 0 1 28 0v20l-5-4-4.5 4-4.5-4-4.5 4-4.5-4z" fill="${col}"/><path d="M-14 2a14 14 0 0 1 14-14v34l-4.5-4-4.5 4-5-4z" fill="#000" opacity=".08"/><circle cx="-5" cy="2" r="2.6" fill="#111"/><circle cx="5" cy="2" r="2.6" fill="#111"/></g></g>`;
+function ghost(i, col) {
+  return `<g id="gh${i}"><g><ellipse cx="0" cy="30" rx="16" ry="4" fill="#000" opacity=".4"/><path d="M-14 22V2a14 14 0 0 1 28 0v20l-5-4-4.5 4-4.5-4-4.5 4-4.5-4z" fill="${col}"/><path d="M-14 2a14 14 0 0 1 14-14v34l-4.5-4-4.5 4-5-4z" fill="#000" opacity=".08"/><circle cx="-5" cy="2" r="2.6" fill="#111"/><circle cx="5" cy="2" r="2.6" fill="#111"/></g><g class="bub"></g></g>`;
+}
+// ---------- the AI crew: they walk to where the work is ----------
+const DESKS = [[250, 300], [420, 300], [590, 300], [250, 405], [420, 405], [590, 405]];
+const HOME = i => [DESKS[i][0] + (i % 2 ? 128 : -14), DESKS[i][1] + 70];
+const SPOTS = {rack: [865, 340], board: [815, 160], screen: [456, 285], radar: [745, 430], rocket: [745, 320]};
+const CREW = TEAM.map((t, i) => { const [x, y] = HOME(i); return {k: t.k, x, y, tx: x, ty: y, say: '', until: 0, busy: 0, face: 1}; });
+function crew(k, spot, say, ms = 3200, soft) {
+  const g = CREW.find(c => c.k === k), now = performance.now(); if (!g || (soft && now < g.busy)) return;
+  const [x, y] = Array.isArray(spot) ? spot : SPOTS[spot];
+  g.tx = x + (Math.random() - .5) * 24; g.ty = y + (Math.random() - .5) * 10; g.say = String(say).slice(0, 30); g.until = now + ms; g.busy = now + ms;
+}
+function crewStep(now, root) {
+  CREW.forEach((g, i) => {
+    if (now > g.busy && Math.abs(g.tx - g.x) + Math.abs(g.ty - g.y) < 3 && Math.random() < .006) { const d = DESKS[(Math.random() * 6) | 0]; g.tx = d[0] + (Math.random() < .5 ? -14 : 128); g.ty = d[1] + 70; }
+    const dx = g.tx - g.x; g.x += dx * .04; g.y += (g.ty - g.y) * .04; if (Math.abs(dx) > 1.5) g.face = dx > 0 ? 1 : -1;
+    const el = root.querySelector('#gh' + i); if (!el) return;
+    const moving = Math.abs(dx) > 2, bob = Math.sin(now / (moving ? 160 : 420) + i * 1.3) * (moving ? 3 : 4), tilt = moving ? clamp(dx * .3, -12, 12) : 0;
+    el.setAttribute('transform', `translate(${g.x.toFixed(1)} ${(g.y + bob).toFixed(1)})`);
+    el.firstElementChild.setAttribute('transform', `rotate(${tilt.toFixed(1)}) scale(${g.face} 1)`);
+    const b = el.lastElementChild, t = now < g.until ? g.say : '';
+    if (b.dataset.t !== t) { b.dataset.t = t; const w = 16 + t.length * 5.6;
+      b.innerHTML = t ? `<rect x="${-w / 2}" y="-46" width="${w}" height="20" rx="7" fill="#fff"/><path d="M-5 -26.5l5 7 5-7z" fill="#fff"/><text y="-32" text-anchor="middle" font-size="10.5" font-family="Inter" fill="#111">${esc(t)}</text>` : ''; }
+  });
 }
 function plant(x, y, s = 1) {
   return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-10 0h20l-3 14h-14z" fill="#3a2e2a"/><path d="M0 0c-14-6-20-18-16-26 6 4 12 12 16 26zM0 0c2-14 8-26 16-28 2 10-6 22-16 28zM0 0c-4-12-2-26 4-32 4 10 2 22-4 32z" fill="#3fbf6a"/><path d="M0 0c2-14 8-26 16-28 2 10-6 22-16 28z" fill="#2c8f4f"/></g>`;
 }
 function sceneSVG(f) {
-  const F = FLOORS[f], c = F.color, desks = [[250, 300], [420, 300], [590, 300], [250, 405], [420, 405], [590, 405]];
+  const F = FLOORS[f], c = F.color, desks = DESKS;
   return `<svg viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${F.title} desk floor">
   <defs><linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17181e"/><stop offset="1" stop-color="#121318"/></linearGradient>
   <linearGradient id="flr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1c22"/><stop offset="1" stop-color="#141519"/></linearGradient>
@@ -624,13 +671,12 @@ function sceneSVG(f) {
   <g transform="translate(18 300)"><rect width="88" height="120" rx="6" fill="#0f1014" stroke="#ff3b4f" stroke-width="2"/><g id="sideChart"></g><rect x="30" y="120" width="28" height="30" fill="#24252c"/></g>
   ${desks.map(([x, y], i) => `<g transform="translate(${x} ${y})"><rect x="-6" y="58" width="132" height="14" rx="3" fill="#2b2c33"/><rect x="0" y="72" width="8" height="18" fill="#222"/><rect x="112" y="72" width="8" height="18" fill="#222"/>
     <rect x="10" y="0" width="100" height="54" rx="4" fill="#0d0e12" stroke="#ff3b4f" stroke-width="2"/><rect x="55" y="54" width="10" height="6" fill="#333"/><g id="mon${i}"></g></g>`).join('')}
-  ${TEAM.map((t, i) => ghost(desks[i][0] + (i % 2 ? 128 : -14), desks[i][1] + 70, t.c, i % 2 ? 'bob2' : '')).join('')}
-  <g id="bubble" transform="translate(420 268)"></g>
   <g transform="translate(790 250)"><path d="M0 50c0-30 10-48 16-56 6 8 16 26 16 56z" fill="#e8e8ee"/><path d="M16-6c6 8 16 26 16 56H16z" fill="#c4c4cc"/><circle cx="16" cy="22" r="6" fill="#ff3b4f"/><path d="M0 40l-10 16h12zM32 40l10 16H30z" fill="#ff3b4f"/><rect x="-14" y="64" width="62" height="16" rx="3" fill="#0f1014" stroke="#2a2b34"/><text x="17" y="75" fill="#fff" font-size="8.5" font-family="Outfit" font-weight="700" text-anchor="middle">TOP SIGNAL</text></g>
   <g transform="translate(790 390)"><ellipse cx="16" cy="10" rx="30" ry="14" fill="#d8d8de" transform="rotate(-25 16 10)"/><ellipse cx="16" cy="10" rx="20" ry="8" fill="#b8b8c0" transform="rotate(-25 16 10)"/><line x1="16" y1="10" x2="34" y2="-8" stroke="#aaa" stroke-width="2"/><circle cx="34" cy="-8" r="3" fill="#ff3b4f"/><rect x="10" y="20" width="12" height="20" fill="#3a3b42"/><rect x="-14" y="46" width="62" height="16" rx="3" fill="#0f1014" stroke="#2a2b34"/><text x="17" y="57" fill="#fff" font-size="8.5" font-family="Outfit" font-weight="700" text-anchor="middle">WHALE RADAR</text></g>
   <g transform="translate(890 250)"><rect width="90" height="210" rx="6" fill="#16171c" stroke="#2a2b34"/><g id="rack"></g></g>
   ${plant(130, 250, 1.1)}${plant(700, 250, 1)}${plant(150, 490, .9)}${plant(720, 490, .9)}${plant(860, 480, 1.1)}
   <g transform="translate(830 205)"><rect width="140" height="22" rx="11" fill="${c}"/><text x="70" y="15" fill="#111" font-family="Outfit" font-weight="800" font-size="11" text-anchor="middle">ROOM ${F.room}/4 · ${F.name.toUpperCase()}</text></g>
+  ${TEAM.map((t, i) => ghost(i, t.c)).join('')}
   </svg>`;
 }
 
@@ -640,7 +686,24 @@ const focus = f => (cands[f] || []).slice().sort((a, b) => (b.passN - a.passN) |
 const LH = new WeakMap(), setH = (el, h) => { if (LH.get(el) !== h) { el.innerHTML = h; LH.set(el, h); } };
 const TW = {};
 function tw(id, to, fmt) { const t = TW[id] || (TW[id] = {v: to}); t.to = to; t.fmt = fmt; }
-function frame() { for (const id in TW) { const t = TW[id], el = $(id); t.v += (t.to - t.v) * .2; if (Math.abs(t.to - t.v) < Math.abs(t.to) * 1e-7) t.v = t.to; const s = t.fmt(t.v); if (el && el.textContent !== s) el.textContent = s; } requestAnimationFrame(frame); }
+const PT = {};
+function setPT(key, v) { if (!(v > 0)) return; const t = PT[key]; if (!t) PT[key] = {v, to: v}; else t.to = v; }
+const dp = (key, f) => PT[key]?.v ?? f;
+function frame(now) {
+  for (const k in PT) { const t = PT[k]; t.v += (t.to - t.v) * .09; if (Math.abs(t.to - t.v) <= Math.abs(t.to) * 1e-9) t.v = t.to; }
+  for (const id in TW) { const t = TW[id], el = $(id); t.v += (t.to - t.v) * .12; if (Math.abs(t.to - t.v) < Math.abs(t.to) * 1e-7) t.v = t.to; const s = t.fmt(t.v); if (el && el.textContent !== s) el.textContent = s; }
+  const root = $('scene');
+  liveCandle('m', root); liveCandle('a', $('anSvg'));
+  let eq = S.cash;
+  S.pos.forEach((p, i) => { const pv = dp(p.id, p.px), v = p.qty * pv, g = (pv / p.entry - 1) * 100; eq += v;
+    const a = $('hv' + i), b = $('hp' + i); if (a) { const s = money(v); if (a.textContent !== s) a.textContent = s; }
+    if (b) { const s = pct(g); if (b.textContent !== s) { b.textContent = s; b.className = 'pl ' + cls(g); } } });
+  const bn = $('balNum'), bs = money(eq); if (bn.textContent !== bs) bn.textContent = bs;
+  const top = focus(S.floor), sp = root.querySelector('#scrPx');
+  if (sp && top) { const s = `${px(dp(top.id, top.price))}  ${pct(top.h1)} 1h`; if (sp.textContent !== s) sp.textContent = s; }
+  crewStep(now, root);
+  requestAnimationFrame(frame);
+}
 function render() {
   const f = S.floor, F = FLOORS[f], list = cands[f] || [], eq = equity(), d0 = S.rules.start, chg = eq - d0;
   document.documentElement.style.setProperty('--acc', F.color);
@@ -652,9 +715,10 @@ function render() {
   // main screen
   const top = focus(f), k = candlesNow(top), svg = $('scene');
   const q = id => svg.querySelector('#' + id);
-  setH(q('scrChart'), candleSVG(k.slice(-48), 240, 62, 432, 156));
+  if (top) setPT(top.id, livePx(top) || top.price);
+  setH(q('scrChart'), candleSVG(k.slice(-48), 240, 62, 432, 156, top && {pfx: 'm', key: top.id}));
   q('scrSym').textContent = top ? `${top.sym} · ${F.name}` : 'Scanning…';
-  q('scrPx').textContent = top ? `${px(top.price)}  ${pct(top.h1)} 1h` : '';
+  if (!top) q('scrPx').textContent = '';
   q('scrCap').textContent = top ? `TOP SIGNAL · ${top.sym} ${pct(top.h1)}` : 'NO SIGNAL YET';
   q('tape').textContent = list.slice(0, 7).map(c => `${c.sym} ${pct(c.h1)}`).join('   ·   ');
   q('clk').textContent = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false});
@@ -666,8 +730,6 @@ function render() {
     q('mon' + i).innerHTML = lineSVG(v, 16, 8, 88, 36, col) + `<text x="60" y="50" fill="#9b9ca8" font-size="8" text-anchor="middle">${esc(p ? p.sym + ' · held' : c ? c.sym : 'idle')}</text>`;
   }
   q('rack').innerHTML = list.slice(0, 10).map((c, i) => `<g transform="translate(10 ${10 + i * 20})"><rect width="70" height="14" rx="3" fill="#0f1014"/>${c.rules.map((r, j) => `<circle cx="${8 + j * 9}" cy="7" r="3" fill="${r.ok ? '#3ee08f' : '#ff3b4f'}"/>`).join('')}</g>`).join('');
-  const lastRule = S.act.find(a => a.floor === f && (a.type === 'rule' || a.type === 'buy' || a.type === 'pass'));
-  q('bubble').innerHTML = lastRule ? `<rect x="-4" y="-16" width="${Math.min(260, 20 + lastRule.sub.length * 5.4)}" height="22" rx="6" fill="#fff"/><text x="6" y="-1" fill="#111" font-size="10.5" font-family="Inter">“${esc(lastRule.sub.slice(0, 44))}”</text>` : '';
   $('mainSym').textContent = top ? top.sym : '…';
   $('mainChg').textContent = top ? pct(top.h1) : ''; $('mainChg').className = top ? cls(top.h1) : '';
   // scanner
@@ -676,7 +738,7 @@ function render() {
   // balance
   $('balLbl').textContent = `Desk balance · ${S.pos.length} of 5 desks`;
   $('cashLbl').textContent = `cash ${money(S.cash)}`;
-  tw('balNum', eq, money);
+  for (const p of S.pos) setPT(p.id, p.px);
   $('balChg').innerHTML = `<span class="${cls(chg)}">${chg >= 0 ? '▲' : '▼'} ${money(Math.abs(chg))} (${pct(chg / d0 * 100)})</span> <span style="color:var(--mute)">since start · ${S.closed.length} trades · ${S.closed.filter(t => t.pnl > 0).length} wins</span>`;
   drawEq();
   // analysis
@@ -688,7 +750,7 @@ function render() {
     const p = S.pos[i];
     if (!p) return `<div class="hc empty">Empty desk<br>waiting for a 6/6 coin</div>`;
     const v = p.qty * p.px, g = (p.px / p.entry - 1) * 100, bot = TEAM.find(t => t.k === p.bot) || TEAM[0];
-    return `<div class="hc${p === best && g > 0 ? ' best' : ''}"><div class="t"><i style="background:${FLOORS[p.floor].color}">${esc(p.sym.slice(0, 2))}</i><b>${esc(p.sym)}</b></div><small>by ${bot.n} · 10% core · ${FLOORS[p.floor].name}</small><div class="fig sp"><svg viewBox="0 0 120 44" preserveAspectRatio="none">${lineSVG(p.spark, 0, 2, 120, 40, g >= 0 ? '#3ee08f' : '#ff3b4f', true)}</svg></div><span class="v">${money(v)}</span><span class="pl ${cls(g)}">${pct(g)}</span><button class="x" data-sell="${esc(p.id)}">Sell now</button></div>`;
+    return `<div class="hc${p === best && g > 0 ? ' best' : ''}"><div class="t"><i style="background:${FLOORS[p.floor].color}">${esc(p.sym.slice(0, 2))}</i><b>${esc(p.sym)}</b></div><small>by ${bot.n} · 10% core · ${FLOORS[p.floor].name}</small><div class="fig sp"><svg viewBox="0 0 120 44" preserveAspectRatio="none">${lineSVG(p.spark, 0, 2, 120, 40, g >= 0 ? '#3ee08f' : '#ff3b4f', true)}</svg></div><span class="v" id="hv${i}"></span><span class="pl" id="hp${i}"></span><button class="x" data-sell="${esc(p.id)}">Sell now</button></div>`;
   }).join(''));
   // activity
   const A = S.act.filter(a => filter === 'all' || (filter === 'trades' ? ['buy', 'sell', 'loss'].includes(a.type) : filter === 'rules' ? ['rule', 'pass'].includes(a.type) : a.type === 'learn')).slice(0, 40);
@@ -711,7 +773,8 @@ function drawAnalysis() {
   if (W) {
     const pad = W < 520 ? 4 : 8, vh = 28;
     const vmax = Math.max(1, ...k.map(x => x.v || 0));
-    s.innerHTML = candleSVG(k, pad, 8, W - pad * 2, H - vh - 22) + k.map((x, i) => `<rect x="${pad + i * (W - pad * 2) / k.length}" y="${H - 4 - (x.v || 0) / vmax * vh}" width="${Math.max(1, (W - pad * 2) / k.length * .6)}" height="${(x.v || 0) / vmax * vh}" fill="#ff3b4f" opacity=".35"/>`).join('');
+    setPT(c.id, livePx(c) || c.price);
+    s.innerHTML = candleSVG(k, pad, 8, W - pad * 2, H - vh - 22, {pfx: 'a', key: c.id}) + k.map((x, i) => `<rect x="${pad + i * (W - pad * 2) / k.length}" y="${H - 4 - (x.v || 0) / vmax * vh}" width="${Math.max(1, (W - pad * 2) / k.length * .6)}" height="${(x.v || 0) / vmax * vh}" fill="#ff3b4f" opacity=".35"/>`).join('');
   }
   $('rulesBox').innerHTML = c.rules.map(r => `<li class="${r.ok ? 'ok' : 'no'}"><span>${r.ok ? '✓' : '✕'}</span><span>${r.n} ${esc(r.l)}<small>${esc(r.d)}</small></span></li>`).join('');
   const an = c.an || {score: heuristic(c), by: 'heuristic', reason: ''};
@@ -777,7 +840,7 @@ function tick() {
 async function liveLoop() {
   try { await refreshQuotes(); } catch {}
   scout(S.floor).then(() => { manageExits(); render(); }).catch(() => {});
-  setTimeout(liveLoop, 2000);
+  setTimeout(liveLoop, 1000);
 }
 async function detect() {
   try { Object.assign(MIDS, await hl({type: 'allMids'}, 0)); midsAt = Date.now(); MODE.live = true; } catch {}
