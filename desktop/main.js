@@ -15,19 +15,29 @@ function pagePath() {
   return bundled;
 }
 
-async function checkUpdate(win) {
-  if (!UPDATE_URL) return;
+let win = null, lastCheck = null;
+// auto = true: install and reload by itself. auto = false: download only, the page offers "Install and restart".
+async function checkUpdate(w, auto = true) {
+  const current = ver(fs.readFileSync(pagePath(), 'utf8'));
+  lastCheck = Date.now();
+  if (!UPDATE_URL) return {current, latest: current, downloaded: false, error: 'updates are off'};
   try {
     const r = await fetch(UPDATE_URL + (UPDATE_URL.includes('?') ? '&' : '?') + 't=' + Date.now(), { signal: AbortSignal.timeout(15000) });
-    if (!r.ok) return;
+    if (!r.ok) return {current, latest: current, downloaded: false, error: 'update server answered ' + r.status};
     const html = await r.text();
-    if (!html.startsWith('<!DOCTYPE html>') || !html.includes('grokbot-version')) return;
-    if (ver(html) > ver(fs.readFileSync(pagePath(), 'utf8'))) {
+    if (!html.startsWith('<!DOCTYPE html>') || !html.includes('grokbot-version')) return {current, latest: current, downloaded: false, error: 'update file looked wrong'};
+    const latest = ver(html);
+    if (latest > current) {
       fs.writeFileSync(cached(), html);
-      if (win && !win.isDestroyed()) win.loadFile(cached());
+      if (auto && w && !w.isDestroyed()) w.loadFile(cached());
+      return {current, latest, downloaded: true};
     }
-  } catch {}
+    return {current, latest, downloaded: false};
+  } catch (e) { return {current, latest: current, downloaded: false, error: String(e.message || e)}; }
 }
+ipcMain.handle('update:check', () => checkUpdate(win, false));
+ipcMain.handle('update:apply', () => { if (win && !win.isDestroyed()) win.loadFile(pagePath()); return true; });
+ipcMain.handle('update:info', () => ({shell: app.getVersion(), page: ver(fs.readFileSync(pagePath(), 'utf8')), lastCheck, auto: !!UPDATE_URL}));
 
 ipcMain.handle('fetchJSON', async (_e, url, opts = {}) => {
   const u = new URL(url);
@@ -38,7 +48,7 @@ ipcMain.handle('fetchJSON', async (_e, url, opts = {}) => {
 });
 
 function createWindow() {
-  const win = new BrowserWindow({
+  win = new BrowserWindow({
     width: 1480, height: 960, minWidth: 420, minHeight: 600, backgroundColor: '#0b0c0f', title: 'GROKBOT Terminal', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
   });

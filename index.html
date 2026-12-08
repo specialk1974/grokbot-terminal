@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="grokbot-version" content="5">
+<meta name="grokbot-version" content="6">
 <title>GROKBOT Terminal</title>
 <meta name="claude:search" content="A dark trading-floor terminal where a team of AI bots scans four trading floors (Pump.fun, Robinhood, FOMO and Hyperliquid), checks six safety rules before every paper trade, and tunes its own settings after each result. It looks like a neon-red isometric office with desks, monitors, a big main screen chart, a balance readout, an analysis chart and an activity feed. Also called a crypto bot dashboard or memecoin paper trading simulator.">
 <script type="application/json" id="claude-artifacts-manifest">{"desktop":{"permissions":[]}}</script>
@@ -31,6 +31,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .mains b{color:var(--ink)}.up{color:var(--grn)}.dn{color:var(--red)}
 .team{display:flex;gap:4px;margin-left:auto}
 .team span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 12px Outfit;border:2px solid var(--line);background:var(--pan2)}
+.ver{background:var(--pan2);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font:700 12px Outfit;color:var(--mute);min-height:28px}
+.ver.new{border-color:var(--grn);color:var(--grn)}
+.upd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#0f1014;border:1px solid var(--line);border-radius:12px;padding:12px}
+.upd b{font:800 20px Outfit}
 .pill{background:var(--red);color:#fff;font:700 12px Outfit;padding:3px 10px;border-radius:99px;white-space:nowrap}
 .mode{font-size:12px;color:var(--mute);white-space:nowrap}
 .nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
@@ -124,7 +128,7 @@ th:first-child,td:first-child{text-align:left}
   <div class="logo"><svg viewBox="0 0 32 32"><path d="M6 28V14a10 10 0 0 1 20 0v14l-3.3-2.5L19.4 28l-3.4-2.5L12.6 28l-3.3-2.5z" fill="#fff"/><circle cx="12.5" cy="14" r="2.2" fill="#111"/><circle cx="19.5" cy="14" r="2.2" fill="#111"/></svg>GROKBOT <svg viewBox="0 0 32 32" style="width:20px;height:20px"><circle cx="16" cy="16" r="13" fill="none" stroke="#ff3b4f" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#ff3b4f"/></svg></div>
   <div class="mains">main screen: <b id="mainSym">…</b> <span id="mainChg"></span></div>
   <div class="team" id="team" aria-label="AI team"></div>
-  <span class="pill" id="pill">PAPER</span><span class="mode" id="mode">Simulated market</span>
+  <button class="ver" id="verBtn" title="Updates">v6</button><span class="pill" id="pill">PAPER</span><span class="mode" id="mode">Simulated market</span>
 </header>
 <p class="banner" id="banner" hidden></p>
 <nav class="nav" id="nav" aria-label="Trading floors"></nav>
@@ -167,7 +171,10 @@ th:first-child,td:first-child{text-align:left}
 <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dT">
   <div class="dbox">
     <div class="ch"><h2 id="dT">Settings and learning</h2><button class="btn" id="dClose">Close</button></div>
-    <h3>Your 6 rules (the bot can tighten these, never loosen them)</h3>
+    <h3>Updates</h3>
+    <div class="upd"><div style="flex:1;min-width:200px"><b id="uVer">Version 6</b><div class="note" id="uInfo" style="margin:2px 0 0"></div></div><button class="btn hot" id="uCheck">Check for updates</button><button class="btn" id="uApply" hidden>Install and restart</button></div>
+    <p class="note" id="uMsg"></p>
+    <h3>Your rules (the bot can tighten these, never loosen them)</h3>
     <div class="form">
       <label>1 · Min liquidity ($)<input id="rLiq" type="number" min="0" step="1000"></label>
       <label>2 · Min volume last hour ($)<input id="rVol" type="number" min="0" step="1000"></label>
@@ -921,7 +928,7 @@ $('nav').addEventListener('click', e => { const a = e.target.closest('a[data-f]'
 addEventListener('hashchange', () => { const f = location.hash.slice(1); if (FLOORS[f] && f !== S.floor) { S.auto = false; go(f); } });
 $('autoBtn').onclick = () => { S.auto = !S.auto; S.dwell = 0; render(); save(); };
 $('runBtn').onclick = () => { S.running = !S.running; log('learn', S.running ? 'Bot started' : 'Bot paused', S.running ? 'Scanning and trading on paper' : 'Holding positions, no new buys'); render(); save(); };
-$('setBtn').onclick = () => { renderDrawer(); $('drawer').classList.add('open'); $('dClose').focus(); };
+$('setBtn').onclick = () => { renderDrawer(); updInfo(); $('drawer').classList.add('open'); $('dClose').focus(); };
 $('dClose').onclick = () => $('drawer').classList.remove('open');
 $('drawer').addEventListener('click', e => { if (e.target.id === 'drawer') $('drawer').classList.remove('open'); });
 addEventListener('keydown', e => { if (e.key === 'Escape') $('drawer').classList.remove('open'); });
@@ -933,6 +940,39 @@ $('saveRules').onclick = () => {
 };
 $('resetAll').onclick = () => { const r = {...S.rules, start: +$('rStart').value > 0 ? +$('rStart').value : S.rules.start}; S = fresh(r); cands = {}; if (!MODE.live) simInit(); save(); renderDrawer(); go(S.floor); };
 $('saveKey').onclick = () => { KEYS = {xai: $('kXai').value.trim(), model: $('kModel').value.trim()}; try { localStorage.setItem('grokbot.key', JSON.stringify(KEYS)); } catch {} MODE.grok = MODE.live && !!KEYS.xai; if (KEYS.model) MODE.model = KEYS.model; $('mode').textContent = MODE.live ? `Live prices · ${MODE.grok ? 'Grok on' : 'Grok off'}` : 'Simulated market'; renderDrawer(); log('learn', MODE.grok ? 'Grok switched on' : 'Grok off', MODE.grok ? MODE.model + ' now scores every 6/6 coin' : 'Heuristic analyst scores trades'); };
+const VERSION = +(document.querySelector('meta[name=grokbot-version]')?.content || 0);
+const RAW = 'https://raw.githubusercontent.com/specialk1974/grokbot-terminal/main/index.html';
+const DL = 'https://github.com/specialk1974/grokbot-terminal/releases/download/latest/GROKBOT-Terminal.exe';
+async function updInfo() {
+  $('uVer').textContent = `Version ${VERSION}`;
+  let t = NATIVE ? 'Desktop app' : 'Web preview';
+  if (NATIVE?.updateInfo) { try { const i = await NATIVE.updateInfo(); t += ` · app shell ${i.shell} · checks for updates by itself every 30 minutes`; } catch {} }
+  else if (NATIVE) t += ' · checks for updates by itself at launch and every 30 minutes';
+  const lc = +localStorage.getItem('grokbot.lastCheck') || 0;
+  $('uInfo').textContent = t + (lc ? ` · last checked ${new Date(lc).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}` : '');
+}
+async function checkUpdates() {
+  const b = $('uCheck'), m = $('uMsg'); b.disabled = true; b.textContent = 'Checking…'; m.textContent = ''; $('uApply').hidden = true;
+  try {
+    if (NATIVE?.checkUpdate) {
+      const r = await NATIVE.checkUpdate();
+      if (r.error) throw new Error(r.error);
+      if (r.latest > VERSION) { m.textContent = `Version ${r.latest} is downloaded and ready. Your paper account and settings stay as they are.`; $('uApply').hidden = false; $('verBtn').classList.add('new'); }
+      else m.textContent = `You're on the latest version (${VERSION}).`;
+    } else {
+      const r = await fetch(RAW + '?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) throw new Error('update server answered ' + r.status);
+      const latest = +((await r.text()).match(/name="grokbot-version" content="(\d+)"/) || [])[1] || 0;
+      if (latest > VERSION) { $('verBtn').classList.add('new');
+        m.innerHTML = NATIVE ? `Version ${latest} is out. Close GROKBOT and open it again to install it. To get this button working in one click, download the app once more: <a href="${DL}" target="_blank" rel="noopener" style="color:var(--ink)">GROKBOT-Terminal.exe</a>.` : `Version ${latest} is out. <a href="${DL}" target="_blank" rel="noopener" style="color:var(--ink)">Download the desktop app</a>.`; }
+      else m.textContent = `You're on the latest version (${VERSION}).`;
+    }
+    try { localStorage.setItem('grokbot.lastCheck', Date.now()); } catch {}
+  } catch (e) { m.textContent = `Couldn't check for updates: ${e.message}. ${NATIVE ? 'Check your internet connection and try again.' : 'This preview can\'t reach the update server; the desktop app can.'}`; }
+  b.disabled = false; b.textContent = 'Check for updates'; updInfo();
+}
+$('uCheck').onclick = checkUpdates;
+$('uApply').onclick = () => { save(); $('uApply').textContent = 'Restarting…'; NATIVE.applyUpdate(); };
+$('verBtn').onclick = () => { renderDrawer(); updInfo(); $('drawer').classList.add('open'); $('uCheck').focus(); };
 $('copyJ').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({rules: S.rules, params: S.p, closed: S.closed, lessons: S.lessons}, null, 1)); $('copyJ').textContent = 'Copied'; } catch { $('copyJ').textContent = 'Copy blocked'; } setTimeout(() => $('copyJ').textContent = 'Copy trade journal', 1500); };
 $('scanList').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; sel = (cands[S.floor] || []).find(c => c.id === b.dataset.id); render(); });
 $('holds').addEventListener('click', e => { const b = e.target.closest('[data-sell]'); if (!b) return; const p = S.pos.find(x => x.id === b.dataset.sell); if (p) { sell(p, 'sold by you'); render(); save(); } });
@@ -981,6 +1021,8 @@ async function boot() {
   setInterval(tick, 1000);
   requestAnimationFrame(frame);
   loadLogos();
+  try { const lv = +localStorage.getItem('grokbot.ver') || 0; if (lv && lv < VERSION) log('learn', `Updated to version ${VERSION}`, 'update installed · your paper account carried over'); localStorage.setItem('grokbot.ver', VERSION); } catch {}
+  $('verBtn').textContent = 'v' + VERSION;
 }
 boot();
 }
