@@ -1,0 +1,41 @@
+{
+  "name": "grokbot-terminal",
+  "productName": "GROKBOT Terminal",
+  "version": "1.0.0",
+  "description": "Paper trading terminal: real prices, fake money",
+  "main": "main.js",
+  "author": "GROKBOT",
+  "license": "UNLICENSED",
+  "grokbotUpdateUrl": "https://raw.githubusercontent.com/specialk1974/grokbot-terminal/main/index.html",
+  "build": {
+    "appId": "com.grokbot.terminal",
+    "productName": "GROKBOT Terminal",
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "app/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "GROKBOT-Terminal.exe"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "devDependencies": {
+    "electron": "^38.8.6",
+    "electron-builder": "^26.18.0"
+  }
+}
