@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="grokbot-version" content="3">
+<meta name="grokbot-version" content="4">
 <title>GROKBOT Terminal</title>
 <meta name="claude:search" content="A dark trading-floor terminal where a team of AI bots scans four trading floors (Pump.fun, Robinhood, FOMO and Hyperliquid), checks six safety rules before every paper trade, and tunes its own settings after each result. It looks like a neon-red isometric office with desks, monitors, a big main screen chart, a balance readout, an analysis chart and an activity feed. Also called a crypto bot dashboard or memecoin paper trading simulator.">
 <script type="application/json" id="claude-artifacts-manifest">{"desktop":{"permissions":[]}}</script>
@@ -213,6 +213,19 @@ const FLOORS = {
   hyperliquid: {name: 'Hyperliquid', title: 'THE HYPERLIQUID FLOOR', room: 4, color: '#5fe3c8', what: 'Bitcoin and Ethereum',     tp: 1.5,sl: 0.8,hold: 120, fee: 0.05}
 };
 const FK = Object.keys(FLOORS);
+// Each platform's own site icon, loaded live from the platform's website. Falls back to a drawn mark offline.
+const SITE = {pumpfun: 'pump.fun', robinhood: 'robinhood.com', fomo: 'fomo.family', hyperliquid: 'hyperliquid.xyz'};
+const LOGO = {};
+const logo = (f, c) => LOGO[f] ? `<rect width="40" height="40" rx="9" fill="#fff"/><image href="${LOGO[f]}" x="0" y="0" width="40" height="40" preserveAspectRatio="xMidYMid meet" style="clip-path:inset(0 round 9px)"/>` : GLYPH[f](c);
+function loadLogos() {
+  for (const f of FK) {
+    const srcs = [`https://${SITE[f]}/apple-touch-icon.png`, `https://www.google.com/s2/favicons?domain=${SITE[f]}&sz=128`, `https://${SITE[f]}/favicon.ico`];
+    const tryNext = i => { if (i >= srcs.length) return; const im = new Image();
+      im.onload = () => { if (im.naturalWidth < 32 && i < srcs.length - 1) return tryNext(i + 1); LOGO[f] = srcs[i]; builtFloor = null; document.querySelectorAll(`.nav a[data-f="${f}"] svg`).forEach(el => el.innerHTML = logo(f, FLOORS[f].color)); };
+      im.onerror = () => tryNext(i + 1); im.src = srcs[i]; };
+    tryNext(0);
+  }
+}
 const TEAM = [
   {k: 'SC', n: 'Scout', c: '#7fb4ff', job: 'finds coins'},
   {k: 'GK', n: 'Gatekeeper', c: '#c79bff', job: 'checks the 6 rules'},
@@ -657,9 +670,9 @@ function sceneSVG(f) {
   <rect width="1000" height="270" fill="url(#wall)"/><rect y="270" width="1000" height="250" fill="url(#flr)"/>
   ${Array.from({length: 9}, (_, i) => `<line x1="${i * 125}" y1="270" x2="${500 + (i * 125 - 500) * 1.6}" y2="520" stroke="#ffffff08"/>`).join('')}
   <line x1="0" y1="270" x2="1000" y2="270" stroke="#2a2b34"/>
-  <g transform="translate(36 30)"><rect x="-5" y="-5" width="110" height="110" rx="20" fill="none" stroke="${c}" stroke-width="8" opacity=".22"/><rect width="100" height="100" rx="16" fill="#0f1014" stroke="${c}" stroke-width="3"/><g transform="translate(22 18) scale(1.4)">${GLYPH[f](c)}</g>
+  <g transform="translate(36 30)"><rect x="-5" y="-5" width="110" height="110" rx="20" fill="none" stroke="${c}" stroke-width="8" opacity=".22"/><rect width="100" height="100" rx="16" fill="#0f1014" stroke="${c}" stroke-width="3"/><g transform="translate(22 18) scale(1.4)">${logo(f, c)}</g>
   <text x="50" y="126" fill="#fff" font-family="Outfit" font-weight="800" font-size="12" text-anchor="middle">${F.title.replace(' FLOOR', '')}</text><text x="50" y="140" fill="#fff" font-family="Outfit" font-weight="800" font-size="12" text-anchor="middle">FLOOR</text></g>
-  ${[172, 712].map(x => `<g transform="translate(${x} 60)"><line x1="18" y1="-30" x2="18" y2="0" stroke="#444"/><path d="M0 0h36v70l-18 14-18-14z" fill="#0f1014" stroke="${c}" stroke-width="2"/><g transform="translate(7 18) scale(.55)">${GLYPH[f](c)}</g></g>`).join('')}
+  ${[172, 712].map(x => `<g transform="translate(${x} 60)"><line x1="18" y1="-30" x2="18" y2="0" stroke="#444"/><path d="M0 0h36v70l-18 14-18-14z" fill="#0f1014" stroke="${c}" stroke-width="2"/><g transform="translate(7 18) scale(.55)">${logo(f, c)}</g></g>`).join('')}
   <text id="tape" x="455" y="20" fill="#9b9ca8" font-size="11" font-family="Inter" text-anchor="middle"></text>
   <rect x="226" y="30" width="460" height="200" rx="10" fill="none" stroke="#ff3b4f" stroke-width="16" opacity=".14"/><rect x="226" y="30" width="460" height="200" rx="9" fill="none" stroke="#ff3b4f" stroke-width="8" opacity=".22"/>
   <rect x="226" y="30" width="460" height="200" rx="8" fill="#0d0e12" stroke="#ff3b4f" stroke-width="3"/>
@@ -799,7 +812,7 @@ function go(f, fromAuto) {
   if (location.hash !== '#' + f) history.replaceState(null, '', '#' + f);
   lastScan = 0; render(); scout(f).then(render);
 }
-$('nav').innerHTML = FK.map(f => `<a href="#${f}" data-f="${f}"><svg viewBox="0 0 40 40">${GLYPH[f](FLOORS[f].color)}</svg><span>${FLOORS[f].room}/4 ${FLOORS[f].name}</span></a>`).join('') +
+$('nav').innerHTML = FK.map(f => `<a href="#${f}" data-f="${f}"><svg viewBox="0 0 40 40">${logo(f, FLOORS[f].color)}</svg><span>${FLOORS[f].room}/4 ${FLOORS[f].name}</span></a>`).join('') +
   '<span class="sp"></span><button class="btn" id="autoBtn"></button><button class="btn" id="runBtn"></button><button class="btn" id="setBtn">Settings</button>';
 $('team').innerHTML = TEAM.map(t => `<span title="${t.n}: ${t.job}" style="border-color:${t.c};color:${t.c}">${t.k}</span>`).join('');
 $('filt').innerHTML = [['all', 'All'], ['trades', 'Trades'], ['rules', 'Rules'], ['learn', 'Lessons']].map(([k, l]) => `<button data-filt="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
@@ -866,6 +879,7 @@ async function boot() {
   go(S.floor);
   setInterval(tick, 1000);
   requestAnimationFrame(frame);
+  loadLogos();
 }
 boot();
 }
