@@ -5,7 +5,7 @@ const fs = require('fs');
 
 // Where new versions of the terminal page are published. Empty = updates off.
 const UPDATE_URL = process.env.GROKBOT_UPDATE_URL || require('./package.json').grokbotUpdateUrl || '';
-const ALLOW = new Set(['api.hyperliquid.xyz', 'api.dexscreener.com', 'api.geckoterminal.com', 'api.coingecko.com', 'api.x.ai']);
+const ALLOW = new Set(['api.hyperliquid.xyz', 'api.dexscreener.com', 'api.geckoterminal.com', 'api.coingecko.com', 'api.x.ai', 'api.mainnet-beta.solana.com']);
 const ver = html => +((html.match(/name="grokbot-version" content="(\d+)"/) || [])[1] || 0);
 const bundled = path.join(__dirname, 'app', 'index.html');
 const cached = () => path.join(app.getPath('userData'), 'index.html');
