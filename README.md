@@ -30,6 +30,15 @@ Robinhood's own quotes can differ slightly by its spread.
 5. 2 losses on a coin = out for good
 6. Never buy off a post (skip coins only seen via a promoted/social post)
 
+## Strategies (v7+)
+Momentum, Dip buy, Breakout, Mean reversion, Trend follow and Launch surge. A coin must pass all checks and trigger a strategy.
+The Strategist benches a strategy on a floor for 20 trades when its last 10 trades there lost money. Market mood (SOL for memecoins, BTC for majors) raises the bar in a falling market.
+
+## Exits and risk (v8)
+Half the position is sold at half the target; the rest runs with a breakeven stop, a trailing stop and the full target.
+Stops on majors widen to 1.5x the coin's recent ATR. Max 3 positions per floor, a 30-minute cooldown before re-buying a coin,
+Pump.fun needs $75K+ liquidity, 1.5% risk per trade and a 5% daily loss stop. All editable in Settings.
+
 ## Self-improvement
 After every 4 closed trades on a floor, the Reviewer adjusts that floor's min score, take profit, stop loss and rocket limit.
 It can only tighten your 6 rules, never loosen them. With Grok on, Grok reviews the journal every 8 trades.
