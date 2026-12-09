@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="grokbot-version" content="8">
+<meta name="grokbot-version" content="9">
 <title>GROKBOT Terminal</title>
 <meta name="claude:search" content="A dark trading-floor terminal where a team of AI bots scans four trading floors (Pump.fun, Robinhood, FOMO and Hyperliquid), checks six safety rules before every paper trade, and tunes its own settings after each result. It looks like a neon-red isometric office with desks, monitors, a big main screen chart, a balance readout, an analysis chart and an activity feed. Also called a crypto bot dashboard or memecoin paper trading simulator.">
 <script type="application/json" id="claude-artifacts-manifest">{"desktop":{"permissions":[]}}</script>
@@ -18,6 +18,7 @@
    LAYOUT laptop: floor 2/3 left, balance and analysis right, holdings and activity below; phone: one column */
 :root{color-scheme:dark;--bg:#0b0c0f;--pan:#14151a;--pan2:#1b1c23;--line:#2a2b34;--red:#ff3b4f;--redd:#5c1823;--grn:#3ee08f;--ink:#f2f2f5;--mute:#9b9ca8;--acc:#ff3b4f}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:15px/1.45 Inter,'Segoe UI',system-ui,sans-serif;overflow-x:clip;padding:12px max(12px,env(safe-area-inset-left,0px)) 24px}
 h1,h2,h3,.num{font-family:Outfit,'Segoe UI',system-ui,sans-serif;margin:0}
@@ -36,6 +37,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .upd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#0f1014;border:1px solid var(--line);border-radius:12px;padding:12px}
 .upd b{font:800 20px Outfit}
 .health{display:flex;gap:4px;align-items:center}.health i{width:8px;height:8px;border-radius:50%;background:#555;display:inline-block}.health i.ok{background:var(--grn)}.health i.bad{background:var(--red)}
+.badge{font-style:normal;font:700 11px Outfit;background:var(--pan2);border:1px solid var(--line);border-radius:99px;padding:0 6px;color:var(--mute)}
+.badge.hot{background:var(--grn);color:#062;border-color:var(--grn)}
+.srch{font-size:16px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:#0f1014;color:var(--ink);min-height:38px;width:min(220px,100%)}
+.star{cursor:pointer;color:#666;font-size:14px;line-height:1;padding:2px}.star.on{color:#ffd166}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}.seg button{border:0;background:transparent;color:var(--mute);font-size:12px;padding:3px 10px;min-height:28px}.seg button[aria-pressed=true]{background:var(--pan2);color:var(--ink)}
+.mini{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.mini input,.mini select{font-size:16px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:#0f1014;color:var(--ink);min-height:36px}
+.mini .btn{min-height:36px;padding:0 10px;font-size:13px}
+.ask{margin-top:8px;font-size:13px;color:var(--ink);background:#0f1014;border:1px solid var(--line);border-radius:10px;padding:8px 10px;white-space:pre-wrap}
+.ov{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ovc{background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer}
+.ovc:hover{border-color:var(--acc)}
+.ovc h3{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 6px}.ovc h3 svg{width:24px;height:24px}
+.ovc table{font-size:12.5px}
+.hc{cursor:pointer}
+@media(max-width:700px){.ov{grid-template-columns:minmax(0,1fr)}}
 .pill{background:var(--red);color:#fff;font:700 12px Outfit;padding:3px 10px;border-radius:99px;white-space:nowrap}
 .mode{font-size:12px;color:var(--mute);white-space:nowrap}
 .nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
@@ -129,15 +146,21 @@ th:first-child,td:first-child{text-align:left}
   <div class="logo"><svg viewBox="0 0 32 32"><path d="M6 28V14a10 10 0 0 1 20 0v14l-3.3-2.5L19.4 28l-3.4-2.5L12.6 28l-3.3-2.5z" fill="#fff"/><circle cx="12.5" cy="14" r="2.2" fill="#111"/><circle cx="19.5" cy="14" r="2.2" fill="#111"/></svg>GROKBOT <svg viewBox="0 0 32 32" style="width:20px;height:20px"><circle cx="16" cy="16" r="13" fill="none" stroke="#ff3b4f" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#ff3b4f"/></svg></div>
   <div class="mains">main screen: <b id="mainSym">…</b> <span id="mainChg"></span></div>
   <div class="team" id="team" aria-label="AI team"></div>
-  <button class="ver" id="verBtn" title="Updates">v8</button><span class="pill" id="pill">PAPER</span><span class="mode" id="mode">Simulated market</span><span class="mode" id="moodLbl"></span><span class="health" id="health"></span>
+  <button class="ver" id="verBtn" title="Updates">v9</button><span class="pill" id="pill">PAPER</span><span class="mode" id="mode">Simulated market</span><span class="mode" id="moodLbl"></span><span class="health" id="health"></span>
 </header>
 <p class="banner" id="banner" hidden></p>
 <nav class="nav" id="nav" aria-label="Trading floors"></nav>
 <main class="grid">
-  <section class="card floor">
+  <section class="card floor" id="ovCard" hidden style="grid-column:1/2">
+    <div class="ch"><h2>All floors</h2><small>live view of every floor · click one to open it</small></div>
+    <div class="ov" id="ov"></div>
+    <div class="ch" style="margin-top:12px"><h2>Watchlist</h2><small>star coins in any scanner</small></div>
+    <div id="watch" class="note"></div>
+  </section>
+  <section class="card floor" id="floorCard">
     <div class="ch"><h2>Desk floor</h2><small id="roomLbl"></small></div>
     <div class="scene" id="scene"></div>
-    <div class="scan"><h3><span>Scanner</span><span id="scanN"></span></h3><div id="scanList"></div></div>
+    <div class="scan"><h3><span>Scanner</span><span style="display:flex;gap:8px;align-items:center"><input class="srch" id="srch" type="search" placeholder="Search coins" aria-label="Search coins"><span id="scanN"></span></span></h3><div id="scanList"></div></div>
   </section>
   <div class="side">
   <section class="card bal">
@@ -146,6 +169,7 @@ th:first-child,td:first-child{text-align:left}
     <div class="chg" id="balChg"></div>
     <div class="stats" id="stats"></div>
     <div class="fig eq"><svg id="eqSvg"></svg></div>
+    <div class="seg" id="eqRange" style="margin-top:6px"><button data-r="live">Live</button><button data-r="1h">1h</button><button data-r="24h">24h</button><button data-r="all">All</button></div>
   </section>
   <section class="card an">
     <div class="ch"><h2>Grok analysis</h2><small id="anN"></small></div>
@@ -153,6 +177,13 @@ th:first-child,td:first-child{text-align:left}
     <div class="anwrap">
       <div class="fig ac"><svg id="anSvg"></svg></div>
       <div><ol class="rules" id="rulesBox"></ol><div class="verdict" id="verdict"></div></div>
+    </div>
+    <div class="mini"><span class="seg" id="tfSeg"><button data-tf="1m">1m</button><button data-tf="5m">5m</button><button data-tf="15m">15m</button></span>
+      <select id="alDir" aria-label="Alert direction"><option value="above">Alert above</option><option value="below">Alert below</option></select><input id="alPx" type="number" step="any" placeholder="price" style="width:120px" aria-label="Alert price"><button class="btn" id="alAdd">Set alert</button>
+    </div>
+    <div class="mini"><input id="askQ" type="text" placeholder="Ask Grok about this coin…" style="flex:1;min-width:160px" aria-label="Ask Grok"><button class="btn" id="askBtn">Ask</button></div>
+    <div class="ask" id="askA" hidden></div>
+    <div>
     </div>
   </section>
   </div>
@@ -189,9 +220,18 @@ th:first-child,td:first-child{text-align:left}
       <label>Max open positions per floor<input id="rPerFloor" type="number" min="1" max="5" step="1"></label>
       <label>Cooldown before re-buying a coin (min)<input id="rCool" type="number" min="0" step="5"></label>
       <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input id="rNotify" type="checkbox" style="width:20px;height:20px;min-height:0"> Desktop notifications on trades</label>
+      <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input id="rSound" type="checkbox" style="width:20px;height:20px;min-height:0"> Sound on trades and alerts</label>
     </div>
     <p class="note">Rule 6, never buy off a post, is always on: a coin that only reached the scanner through a promoted or social post is skipped.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn hot" id="saveRules">Save rules</button><button class="btn" id="resetAll">Reset paper account</button><button class="btn" id="copyJ">Copy trade journal</button></div>
+    <h3>Price alerts</h3>
+    <div id="alList" class="note"></div>
+    <h3>What-if: today's settings on past trades</h3>
+    <div class="scroll"><table id="wifT"></table></div>
+    <h3>Backup</h3>
+    <p class="note" style="margin-top:0">Copy a full backup of your paper account, or paste one to restore it.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bkCopy">Copy backup</button><button class="btn" id="bkLoad">Restore from pasted backup</button></div>
+    <textarea id="bkTxt" rows="3" style="width:100%;margin-top:8px;font-size:14px;background:#0f1014;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px" placeholder="Paste a backup here, then press Restore"></textarea>
     <h3>Trade history</h3>
     <div class="scroll" style="max-height:320px;overflow:auto"><table id="histT"></table></div>
     <div style="margin-top:8px"><button class="btn" id="copyCsv">Copy as CSV</button></div>
@@ -205,7 +245,7 @@ th:first-child,td:first-child{text-align:left}
     <div class="scroll"><table id="parT"></table></div>
     <h3>Reviewer lessons</h3>
     <ol class="lessons" id="lessons"></ol>
-    <p class="note">Shortcuts: 1-4 switch floors · A auto-switch · P pause · S settings · Esc close.</p>
+    <p class="note">Shortcuts: 0 all floors · 1-4 switch floors · A auto-switch · P pause · S settings · Esc close.</p>
     <h3>Live data and Grok</h3>
     <p class="note" id="liveNote"></p>
     <div class="form"><label>xAI API key (stays on this computer)<input id="kXai" type="password" autocomplete="off" placeholder="xai-…"></label><label>Grok model<input id="kModel" type="text" placeholder="grok-4.7"></label></div>
@@ -220,7 +260,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const money = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const big = v => v >= 1e9 ? '$' + (v/1e9).toFixed(1) + 'B' : v >= 1e6 ? '$' + (v/1e6).toFixed(1) + 'M' : v >= 1e3 ? '$' + Math.round(v/1e3) + 'K' : '$' + Math.round(v);
-const px = v => !v ? '$0' : v >= 1000 ? '$' + v.toLocaleString('en-US', {maximumFractionDigits: 0}) : v >= 1 ? '$' + v.toFixed(2) : '$' + v.toPrecision(3);
+const px = v => !v ? '$0' : v >= 1000 ? '$' + v.toLocaleString('en-US', {maximumFractionDigits: 0}) : v >= 1 ? '$' + v.toFixed(2) : '$' + (v >= 1e-6 ? v.toPrecision(3) : v.toFixed(Math.min(14, 2 - Math.floor(Math.log10(v)))));
 const pct = v => v == null || isNaN(v) ? 'n/a' : (v >= 0 ? '+' : '') + v.toFixed(Math.abs(v) < 10 ? 2 : 1) + '%';
 const cls = v => v >= 0 ? 'up' : 'dn';
 let seed = 20261208; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -259,7 +299,7 @@ const TEAM = [
   {k: 'RK', n: 'Risk', c: '#3ee08f', job: 'sizes 10% per coin'},
   {k: 'RV', n: 'Reviewer', c: '#ffad5c', job: 'learns from every exit'}
 ];
-const DEFAULT_RULES = {minLiq: 40000, minVol1h: 50000, rocketH1: 60, sellRatio: 2, maxLosses: 2, start: 150, riskPct: 1.5, dailyLoss: 5, minLiqPump: 75000, perFloor: 3, cooldown: 30, notify: true};
+const DEFAULT_RULES = {minLiq: 40000, minVol1h: 50000, rocketH1: 60, sellRatio: 2, maxLosses: 2, start: 150, riskPct: 1.5, dailyLoss: 5, minLiqPump: 75000, perFloor: 3, cooldown: 30, notify: true, sound: true};
 
 // ---------- state ----------
 let KEY = 'grokbot.v1';
@@ -306,7 +346,7 @@ function simMove(t) {
   const h = Math.max(o, c) * (1 + rnd() * t.vol / 2), l = Math.min(o, c) * (1 - rnd() * t.vol / 2);
   t.price = c; t.liq = Math.max(3000, t.liq * (1 + d * .6 + (rnd() - .5) * .01));
   t.hist.push({o, h, l, c, v: t.base1h / 60 * (1 + Math.abs(d) * 40) * (.5 + rnd())});
-  if (t.hist.length > 90) t.hist.shift();
+  if (t.hist.length > 300) t.hist.shift();
   if (t.regime === 'rug') t.left = Math.min(t.left, 2);
 }
 function simInit() {
@@ -379,7 +419,7 @@ const hlName = s => MIDS[s] != null ? s : MIDS['k' + s] != null ? 'k' + s : null
 const hlPx = s => { const n = hlName(s); return n ? +MIDS[n] / (n === s ? 1 : 1000) : null; };
 
 function onMids() {
-  for (const p of S.pos) if (p.floor === 'hyperliquid' || p.floor === 'robinhood') { const v = hlPx(p.sym); if (v) { p.px = v; setPT(p.id, v); } }
+  for (const p of S.pos) if (p.floor === 'hyperliquid' || p.floor === 'robinhood') { const v = hlPx(p.sym); if (v) { p.px = v; p.pxAt = Date.now(); setPT(p.id, v); } }
   for (const f of ['hyperliquid', 'robinhood']) for (const c of cands[f] || []) { const v = hlPx(c.sym); if (v) { c.price = v; setPT(c.id, v); } }
 }
 function fromPair(p, floor, source) {
@@ -434,7 +474,7 @@ const LIVEF = {
   }
 };
 async function hlCandles(name, interval, n, ttl) {
-  const ms = {'1m': 6e4, '5m': 3e5}[interval], end = Math.floor(Date.now() / ms) * ms + ms;
+  const ms = {'1m': 6e4, '5m': 3e5, '15m': 9e5}[interval], end = Math.floor(Date.now() / ms) * ms + ms;
   const k = await hl({type: 'candleSnapshot', req: {coin: name, interval, startTime: end - ms * n, endTime: end}}, ttl);
   const d = name.startsWith('k') && name !== name.toUpperCase() ? 1000 : 1;
   return k.map(x => ({t: x.t, o: x.o / d, h: x.h / d, l: x.l / d, c: x.c / d, v: +x.v}));
@@ -447,28 +487,29 @@ function livePx(c) {
   return null;
 }
 async function refreshQuotes() {
-  if (!MODE.live) { for (const p of S.pos) { const t = simFind(p.id); if (t) p.px = t.price; } return; }
+  if (!MODE.live) { for (const p of S.pos) { const t = simFind(p.id); if (t) { p.px = t.price; p.pxAt = Date.now(); if (p.floor === 'pumpfun' || p.floor === 'fomo') { p.liqNow = t.liq; p.b1 = 200; p.s1 = Math.round(200 * t.sellBias); } } } return; }
   pollMids();
   const sol = S.pos.filter(p => p.floor === 'pumpfun' || p.floor === 'fomo');
-  if (sol.length) try { for (const p of await dsTokens(sol.map(p => p.id), 2500)) { const q = sol.find(x => x.id === p.baseToken.address); if (q && +p.priceUsd > 0) { q.px = +p.priceUsd; setPT(q.id, q.px); } } } catch (e) { log('err', 'Quote failed', e.message); }
+  if (sol.length) try { for (const p of await dsTokens(sol.map(p => p.id), 2500)) { const q = sol.find(x => x.id === p.baseToken.address); if (q && +p.priceUsd > 0) { q.px = +p.priceUsd; q.pxAt = Date.now(); q.liqNow = p.liquidity?.usd || q.liqNow; q.b1 = p.txns?.h1?.buys; q.s1 = p.txns?.h1?.sells; setPT(q.id, q.px); } } } catch (e) { log('err', 'Quote failed', e.message); }
   const other = S.pos.filter(p => p.floor === 'hyperliquid' || p.floor === 'robinhood');
   const need = other.filter(p => !hlPx(p.sym));
   if (need.length) try { const q = await getJ(`${CGU}/simple/price?vs_currencies=usd&ids=${need.map(p => p.id).join(',')}`, 30000); for (const p of need) if (q[p.id]?.usd) p.px = q[p.id].usd; } catch {}
-  for (const p of other) { const v = hlPx(p.sym); if (v) p.px = v; }
+  for (const p of other) { const v = hlPx(p.sym); if (v) { p.px = v; p.pxAt = Date.now(); } }
   for (const list of Object.values(cands)) for (const c of list) { const v = livePx(c); if (v) c.price = v; }
 }
 // candles: return what we have now, refresh in the background
 const KC = {};
-function candlesNow(c) {
+function aggK(k, n) { if (n <= 1) return k; const out = []; for (let i = k.length % n; i < k.length; i += n) { const g = k.slice(i, i + n); out.push({t: g[0].t, o: g[0].o, h: Math.max(...g.map(x => x.h)), l: Math.min(...g.map(x => x.l)), c: g.at(-1).c, v: g.reduce((a, x) => a + (x.v || 0), 0)}); } return out; }
+function candlesNow(c, tf = '1m') {
   if (!c) return [];
-  if (!MODE.live) return (simFind(c.id)?.hist || []).slice(-60);
-  const key = c.floor + c.id, e = KC[key] || (KC[key] = {t: 0, v: [], busy: false});
+  if (!MODE.live) return aggK(simFind(c.id)?.hist || [], {'1m': 1, '5m': 5, '15m': 15}[tf]).slice(-60);
+  const key = c.floor + c.id + tf, e = KC[key] || (KC[key] = {t: 0, v: [], busy: false}), agg = {'1m': 1, '5m': 5, '15m': 15}[tf];
   if (!e.busy && Date.now() - e.t > (c.floor === 'pumpfun' || c.floor === 'fomo' ? 30000 : 15000)) {
     e.busy = true;
     const n = hlName(c.sym);
-    const job = (c.floor === 'hyperliquid' || (c.floor === 'robinhood' && n)) ? hlCandles(n || c.sym, '1m', 60, 10000)
+    const job = (c.floor === 'hyperliquid' || (c.floor === 'robinhood' && n)) ? hlCandles(n || c.sym, tf, 60, 10000)
       : c.floor === 'robinhood' ? getJ(`${CGU}/coins/${c.id}/ohlc?vs_currency=usd&days=1`, 120000).then(k => k.slice(-60).map(([t, o, h, l, cl]) => ({t, o, h, l, c: cl, v: 0})))
-      : getJ(`${GTU}/networks/solana/pools/${c.pool}/ohlcv/minute?aggregate=1&limit=60`, 30000).then(j => (j.data?.attributes?.ohlcv_list || []).slice().reverse().map(([t, o, h, l, cl, v]) => ({t: t * 1000, o, h, l, c: cl, v})));
+      : getJ(`${GTU}/networks/solana/pools/${c.pool}/ohlcv/minute?aggregate=${agg}&limit=60`, 30000).then(j => (j.data?.attributes?.ohlcv_list || []).slice().reverse().map(([t, o, h, l, cl, v]) => ({t: t * 1000, o, h, l, c: cl, v})));
     job.then(v => { e.v = v; }).catch(() => {}).finally(() => { e.t = Date.now(); e.busy = false; });
   }
   const k = e.v.slice(-60), px = livePx(c) || c.price;
@@ -604,12 +645,13 @@ async function analyze(c, sig) {
 }
 
 async function grokCall(kind, payload) {
-  const sys = kind === 'review'
+  const sys = kind === 'ask' ? 'You are Grok, the analyst inside a paper-trading terminal. Answer the question about this coin in under 90 words using the data given. Be direct and honest about risk.' : kind === 'review'
     ? 'You are the Reviewer on a paper-trading desk. Read the closed trades and current parameters. Suggest small parameter changes that would have improved results. Reply only with JSON: {"lesson": string under 30 words, "changes": {"minScore"?: number, "tp"?: number, "sl"?: number, "rocketH1"?: number}}.'
     : 'You are Grok, the analyst on a paper-trading desk. A candidate already passed six safety rules. Judge whether to take a small long now. Prefer steady buying with healthy liquidity; avoid late entries after a vertical move. Reply only with JSON: {"score": 0-100, "verdict": "buy" or "pass", "reason": string under 20 words}.';
   const j = await net('https://api.x.ai/v1/chat/completions', {method: 'POST', headers: {'content-type': 'application/json', authorization: 'Bearer ' + KEYS.xai},
     body: JSON.stringify({model: KEYS.model || MODE.model, temperature: 0.2, messages: [{role: 'system', content: sys}, {role: 'user', content: JSON.stringify(payload)}]})});
   const t = j.choices?.[0]?.message?.content || '{}';
+  if (kind === 'ask') return t;
   return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
 }
 
@@ -641,12 +683,18 @@ function dayGuard() {
   return S.day.halted;
 }
 function atrPct(k) { if (!k || k.length < 15) return 0; let s = 0; for (let i = k.length - 14; i < k.length; i++) s += Math.max(k[i].h - k[i].l, Math.abs(k[i].h - k[i - 1].c), Math.abs(k[i].l - k[i - 1].c)); return s / 14 / k.at(-1).c * 100; }
+function lossStreak() { let n = 0; for (let i = S.closed.length - 1; i >= 0 && S.closed[i].pnl <= 0; i--) n++; return n; }
+const FEED = {pumpfun: 'api.dexscreener.com', fomo: 'api.dexscreener.com', robinhood: 'api.coingecko.com', hyperliquid: 'api.hyperliquid.xyz'};
+function staleFloor(f) { const h = HEALTH[FEED[f]]; return !!(h && h.err && (!h.ok || h.err > h.ok)); }
+let actx = null;
+function beep(up) { if (!S.rules.sound) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = up ? 880 : 330; o.type = 'triangle'; g.gain.setValueAtTime(.06, actx.currentTime); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + .25); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + .26); } catch {} }
 function buy(c, an, sig) {
   sig = {...(sig || {n: 'Analyst', tpM: 1, slM: 1})};
   if (c.floor === 'robinhood' || c.floor === 'hyperliquid') { const a = atrPct(candlesNow(c)), base = S.p[c.floor].sl * (sig.slM || 1); if (a * 1.5 > base) sig.slM = +Math.min(2 * (sig.slM || 1), a * 1.5 / S.p[c.floor].sl).toFixed(2); }
   const eq = equity(), P = S.p[c.floor];
   const est = costPct(c.floor, eq * .1, c.liq, .5), round = (est.fee + est.slip) * 2;
-  const size = Math.min(S.cash, eq * .10, eq * (S.rules.riskPct / 100) / ((P.sl * (sig.slM || 1) + round) / 100));
+  const streak = lossStreak(), size = Math.min(S.cash, eq * .10, eq * (S.rules.riskPct / 100) / ((P.sl * (sig.slM || 1) + round) / 100)) * (streak >= 3 ? .5 : 1);
+  if (MODE.live && staleFloor(c.floor)) { log('rule', `Skipped ${c.sym}`, 'price feed for this floor is failing · no buys on stale data', c.floor); return; }
   if (size < 1) return;
   if (Math.random() < failChance(c.floor, c.liq)) { log('rule', `Fill failed on ${c.sym}`, `${FLOORS[c.floor].name} · order didn't land (simulated failed fill)`, c.floor); crew('RK', 'rocket', `${c.sym}: fill failed`, 2600); return; }
   const k = costPct(c.floor, size, c.liq), entry = c.price * (1 + (k.fee + k.slip) / 100);
@@ -654,7 +702,7 @@ function buy(c, an, sig) {
   const bot = TEAM[S.pos.length % TEAM.length];
   S.pos.push({id: c.id, pool: c.pool, sym: c.sym, floor: c.floor, qty: size / entry, entry, fillPx: c.price, liq: c.liq, px: c.price, peak: c.price, at: S.clock, cost: size, bot: bot.k, spark: [c.price], path: [c.price / entry], h1: c.h1, score: an.final ?? an.score, inCost: k.fee + k.slip, strat: sig.k, stratN: sig.n, tpM: sig.tpM, slM: sig.slM});
   crew('RK', HOME(Math.min(5, S.pos.length - 1)), `bought ${c.sym} · ${(size / eq * 100).toFixed(1)}%`, 3600);
-  notify(`Bought ${c.sym}`, `${FLOORS[c.floor].name} · ${sig.n} · ${money(size)}`);
+  beep(true); notify(`Bought ${c.sym}`, `${FLOORS[c.floor].name} · ${sig.n} · ${money(size)}`);
   log('buy', `Bought ${c.sym}`, `${FLOORS[c.floor].name} · ${money(size)} (${(size / eq * 100).toFixed(1)}%) · cost ${(k.fee + k.slip).toFixed(2)}% · ${sig.n}: ${sig.why} · score ${an.final ?? an.score}`, c.floor);
 }
 function takeHalf(p) {
@@ -678,7 +726,7 @@ function sell(p, why, manual) {
     if (S.losses[p.id] >= S.rules.maxLosses) log('rule', `${p.sym} is out`, `rule 5 · ${S.losses[p.id]} losses on this coin`, p.floor);
   }
   crew('RV', 'radar', `${p.sym} ${pct(pp)}`, 3600); crew('RK', 'rocket', `sold ${p.sym}`, 2600);
-  notify(`Sold ${p.sym} ${pct(pp)}`, `${why} · ${FLOORS[p.floor].name}`);
+  beep(pnl >= 0); notify(`Sold ${p.sym} ${pct(pp)}`, `${why} · ${FLOORS[p.floor].name}`);
   log(pnl >= 0 ? 'sell' : 'loss', `Sold ${p.sym}`, `${pct(pp)} after costs · ${why}${p.stratN ? ' · ' + p.stratN : ''} · exit cost ${out.toFixed(2)}%`, p.floor);
   review(p.floor);
 }
@@ -689,7 +737,7 @@ function exitReason(P0, ratio, peak, mins, hold, m, half) {
   if (g <= -P.sl) return 'stop loss';
   if (!half && g >= P.tp / 2) return 'half';
   if (half && ratio <= 1.002) return 'breakeven stop';
-  if ((peak - 1) * 100 >= P.tp / 2 && (ratio / peak - 1) * 100 <= -P.sl * .6) return 'trailing stop';
+  if ((peak - 1) * 100 >= P.tp / 2 && (ratio / peak - 1) * 100 <= -P.sl * ((peak - 1) * 100 >= P.tp * .75 ? .4 : .6)) return 'trailing stop';
   if (mins >= hold) return 'time stop';
   return null;
 }
@@ -697,6 +745,8 @@ function manageExits() {
   for (const p of [...S.pos]) {
     p.peak = Math.max(p.peak, p.px); p.spark.push(p.px); if (p.spark.length > 60) p.spark.shift();
     p.path = p.path || []; p.path.push(p.px / p.entry); if (p.path.length > 240) p.path = p.path.filter((_, i) => i % 2 === 0);
+    if (p.liqNow && p.liq && p.liqNow < p.liq * .6) { sell(p, 'liquidity pulled'); continue; }
+    if (p.s1 != null && p.b1 > 15 && p.s1 > 3 * p.b1 && p.px < p.entry * (1 + S.p[p.floor].tp / 200)) { sell(p, 'sell pressure'); continue; }
     const why = exitReason(S.p[p.floor], p.px / p.entry, p.peak / p.entry, (S.clock - p.at) / 60000, FLOORS[p.floor].hold, p, p.half);
     if (why === 'half') takeHalf(p); else if (why) sell(p, why);
   }
@@ -953,11 +1003,22 @@ function frame(now) {
   crewStep(now, root);
   requestAnimationFrame(frame);
 }
+function renderOverview() {
+  setH($('ov'), FK.map(g => { const F = FLOORS[g], L = (cands[g] || []).slice().sort((a, b) => (b.status === 'pass') - (a.status === 'pass') || b.h1 - a.h1).slice(0, 5), ps = S.pos.filter(p => p.floor === g), pl = ps.reduce((a, p) => a + p.qty * p.px - p.cost + (p.realized || 0), 0), st = stats(S.closed.filter(t => t.floor === g));
+    return `<div class="ovc" data-go="${g}"><h3><svg viewBox="0 0 40 40">${logo(g, F.color)}</svg>${F.name}<small style="margin-left:auto;color:var(--mute);font:500 12px Inter">${ps.length} held · <span class="${cls(pl)}">${money(pl)}</span> open · ${st.n} trades ${st.n ? '· ' + st.wr.toFixed(0) + '% wins' : ''}</small></h3>
+    <table>${L.length ? L.map(c => `<tr><td>${esc(c.sym)}</td><td><span class="st ${c.status}" style="font:700 10px Outfit;padding:1px 6px;border-radius:99px">${{buy: 'BOUGHT', held: 'HELD', pass: 'READY', drop: 'DROPPED', out: 'OUT', cool: 'COOLDOWN'}[c.status] || ''}</span></td><td>${px(c.price)}</td><td class="${cls(c.h1)}">${pct(c.h1)}</td></tr>`).join('') : '<tr><td>Not scanned yet · auto-switch visits every floor</td></tr>'}</table></div>`; }).join(''));
+  const W8 = Object.entries(S.watch || {});
+  setH($('watch'), W8.length ? '<div class="scroll"><table><tr><th>Coin</th><th>Floor</th><th>Price</th><th>1h</th><th>Status</th></tr>' + W8.map(([id, w]) => { const c = (cands[w.floor] || []).find(x => x.id === id); return `<tr><td>${esc(w.sym)}</td><td>${FLOORS[w.floor].name}</td><td>${c ? px(c.price) : 'n/a'}</td><td class="${c ? cls(c.h1) : ''}">${c ? pct(c.h1) : 'n/a'}</td><td>${c ? c.status : 'not in latest scan'}</td></tr>`; }).join('') + '</table></div>' : 'No coins starred yet. Tap ★ next to a coin in any scanner.');
+}
 function render() {
   const f = S.floor, F = FLOORS[f], list = cands[f] || [], eq = equity(), d0 = S.rules.start, chg = eq - d0;
   document.documentElement.style.setProperty('--acc', F.color);
   if (builtFloor !== f) { $('scene').innerHTML = sceneSVG(f); builtFloor = f; }
-  $('nav').querySelectorAll('a').forEach(a => a.setAttribute('aria-current', a.dataset.f === f ? 'page' : 'false'));
+  const OVV = S.view === 'overview';
+  $('nav').querySelectorAll('a').forEach(a => a.setAttribute('aria-current', (OVV ? a.dataset.f === 'overview' : a.dataset.f === f) ? 'page' : 'false'));
+  $('ovCard').hidden = !OVV; $('floorCard').hidden = OVV;
+  for (const g of FK) { const b = $('bd-' + g); if (!b) continue; const np = S.pos.filter(p => p.floor === g).length, nr = (cands[g] || []).filter(c => c.status === 'pass').length; const t = np ? np + ' held' : nr ? nr + ' ready' : ''; if (b.textContent !== t) b.textContent = t; b.className = 'badge' + (np ? ' hot' : ''); b.hidden = !t; }
+  if (OVV) renderOverview();
   $('roomLbl').textContent = `Room ${F.room}/4 · ${F.name} · ${F.what}`;
   $('autoBtn').classList.toggle('on', S.auto); $('autoBtn').textContent = S.auto ? 'Auto-switch on' : 'Auto-switch off';
   $('runBtn').textContent = S.running ? 'Pause bot' : 'Start bot'; $('runBtn').classList.toggle('hot', !S.running);
@@ -974,7 +1035,7 @@ function render() {
   q('sideChart').innerHTML = lineSVG(S.eq.slice(-60).map(e => e.v), 8, 14, 72, 92, '#3ee08f', true);
   for (let i = 0; i < 6; i++) {
     const p = S.pos[i], c = p ? null : list[i + 1];
-    const v = p ? p.spark : c ? (MODE.live ? (KC[c.floor + c.id]?.v || []).slice(-30).map(h => h.c) : (simFind(c.id)?.hist || []).slice(-30).map(h => h.c)) : [];
+    const v = p ? p.spark : c ? (MODE.live ? (KC[c.floor + c.id + '1m']?.v || []).slice(-30).map(h => h.c) : (simFind(c.id)?.hist || []).slice(-30).map(h => h.c)) : [];
     const col = p ? (p.px >= p.entry ? '#3ee08f' : '#ff3b4f') : '#6b6c78';
     q('mon' + i).innerHTML = lineSVG(v, 16, 8, 88, 36, col) + `<text x="60" y="50" fill="#9b9ca8" font-size="8" text-anchor="middle">${esc(p ? p.sym + ' · held' : c ? c.sym : 'idle')}</text>`;
   }
@@ -987,14 +1048,15 @@ function render() {
   $('mainChg').textContent = top ? pct(top.h1) : ''; $('mainChg').className = top ? cls(top.h1) : '';
   // scanner
   $('scanN').textContent = `${list.length} scanned`;
-  setH($('scanList'), list.length ? list.slice(0, 12).map(c => `<button class="row${sel && sel.id === c.id ? ' sel' : ''}" data-id="${esc(c.id)}"><b>${esc(c.sym)}</b><span class="st ${c.status}">${{buy: 'BOUGHT', held: 'HELD', pass: 'READY', drop: 'DROPPED', out: 'OUT', cool: 'COOLDOWN'}[c.status]}</span><span class="dots">${c.rules.map(r => `<i class="${r.ok ? 'ok' : r.ok == null ? 'wait' : ''}" title="Rule ${r.n}: ${esc(r.l)}"></i>`).join('')}</span><span class="${cls(c.h1)}" style="font-size:12px;white-space:nowrap">${pct(c.h1)}</span></button>`).join('') : `<p class="note">${MODE.live ? 'Pulling live coins from ' + F.name + '…' : 'Scanning this floor…'}</p>`);
+  const qq = ($('srch').value || '').trim().toLowerCase(), W8 = S.watch || {}, shown = list.filter(c => !qq || c.sym.toLowerCase().includes(qq) || (c.name || '').toLowerCase().includes(qq)).sort((a, b) => !!W8[b.id] - !!W8[a.id]);
+  setH($('scanList'), shown.length ? shown.slice(0, 12).map(c => `<button class="row${sel && sel.id === c.id ? ' sel' : ''}" data-id="${esc(c.id)}"><b><span class="star${W8[c.id] ? ' on' : ''}" data-star="${esc(c.id)}" role="button" aria-label="Watch">★</span> ${esc(c.sym)}</b><span class="st ${c.status}">${{buy: 'BOUGHT', held: 'HELD', pass: 'READY', drop: 'DROPPED', out: 'OUT', cool: 'COOLDOWN'}[c.status]}</span><span class="dots">${c.rules.map(r => `<i class="${r.ok ? 'ok' : r.ok == null ? 'wait' : ''}" title="Rule ${r.n}: ${esc(r.l)}"></i>`).join('')}</span><span class="${cls(c.h1)}" style="font-size:12px;white-space:nowrap">${pct(c.h1)}</span></button>`).join('') : `<p class="note">${qq ? 'No coins match “' + esc(qq) + '”.' : MODE.live ? 'Pulling live coins from ' + F.name + '…' : 'Scanning this floor…'}</p>`);
   // balance
   $('balLbl').textContent = `Desk balance · ${S.pos.length} of 5 desks`;
   $('cashLbl').textContent = `cash ${money(S.cash)}`;
   for (const p of S.pos) setPT(p.id, p.px);
   $('balChg').innerHTML = `<span class="${cls(chg)}">${chg >= 0 ? '▲' : '▼'} ${money(Math.abs(chg))} (${pct(chg / d0 * 100)})</span> <span style="color:var(--mute)">since start · ${S.closed.length} trades · ${S.closed.filter(t => t.pnl > 0).length} wins</span>`;
   const st = stats(); trackDD();
-  setH($('stats'), [['trades', st.n], ['win rate', st.n ? st.wr.toFixed(0) + '%' : 'n/a'], ['profit factor', st.n ? st.pf.toFixed(2) : 'n/a'], ['max drawdown', (S.maxDD || 0).toFixed(1) + '%'], ['costs paid', money(S.costs || 0)]].map(([k, v]) => `<span class="chip"><em>${k}</em>${v}</span>`).join('') + (S.day?.halted ? '<span class="chip" style="border-color:var(--red);color:#ffb3bd">daily loss limit hit · paused till tomorrow</span>' : ''));
+  setH($('stats'), [['trades', st.n], ['win rate', st.n ? st.wr.toFixed(0) + '%' : 'n/a'], ['profit factor', st.n ? st.pf.toFixed(2) : 'n/a'], ['max drawdown', (S.maxDD || 0).toFixed(1) + '%'], ['today', S.day ? money(equity() - S.day.start) : '$0.00'], ['costs paid', money(S.costs || 0)]].map(([k, v]) => `<span class="chip"><em>${k}</em>${v}</span>`).join('') + (lossStreak() >= 3 ? '<span class="chip" style="border-color:#ffd58a;color:#ffd58a">3 losses in a row · size halved</span>' : '') + (S.day?.halted ? '<span class="chip" style="border-color:var(--red);color:#ffb3bd">daily loss limit hit · paused till tomorrow</span>' : ''));
   drawEq();
   // analysis
   drawAnalysis();
@@ -1006,7 +1068,7 @@ function render() {
     const p = S.pos[i];
     if (!p) return `<div class="hc empty">Empty desk<br>waiting for a 6/6 coin</div>`;
     const v = p.qty * p.px, g = (p.px / p.entry - 1) * 100, bot = TEAM.find(t => t.k === p.bot) || TEAM[0];
-    return `<div class="hc${p === best && g > 0 ? ' best' : ''}"><div class="t"><i style="background:${FLOORS[p.floor].color}">${esc(p.sym.slice(0, 2))}</i><b>${esc(p.sym)}</b></div><small>by ${bot.n} · ${esc(p.stratN || 'Analyst')} · ${FLOORS[p.floor].name}</small><div class="fig sp"><svg viewBox="0 0 120 44" preserveAspectRatio="none">${lineSVG(p.spark, 0, 2, 120, 40, g >= 0 ? '#3ee08f' : '#ff3b4f', true)}</svg></div><span class="v" id="hv${i}"></span><span class="pl" id="hp${i}"></span><button class="x" data-sell="${esc(p.id)}">Sell now</button></div>`;
+    return `<div class="hc${p === best && g > 0 ? ' best' : ''}" data-pos="${esc(p.id)}" title="Show on the analysis chart"><div class="t"><i style="background:${FLOORS[p.floor].color}">${esc(p.sym.slice(0, 2))}</i><b>${esc(p.sym)}</b></div><small>by ${bot.n} · ${esc(p.stratN || 'Analyst')} · ${FLOORS[p.floor].name}${p.half ? ' · half taken' : ''}${MODE.live && p.pxAt && Date.now() - p.pxAt > 90000 ? ' · <b style="color:#ffd58a">price stale</b>' : ''}</small><div class="fig sp"><svg viewBox="0 0 120 44" preserveAspectRatio="none">${lineSVG(p.spark, 0, 2, 120, 40, g >= 0 ? '#3ee08f' : '#ff3b4f', true)}</svg></div><span class="v" id="hv${i}"></span><span class="pl" id="hp${i}"></span><button class="x" data-sell="${esc(p.id)}">Sell now</button></div>`;
   }).join(''));
   // activity
   const A = S.act.filter(a => filter === 'all' || (filter === 'trades' ? ['buy', 'sell', 'loss'].includes(a.type) : filter === 'rules' ? ['rule', 'pass'].includes(a.type) : a.type === 'learn')).slice(0, 40);
@@ -1014,9 +1076,24 @@ function render() {
   setH($('act'), A.length ? A.map(a => `<li><i style="background:${IC[a.type][1]}">${IC[a.type][0]}</i><div>${esc(a.title)}<small>${esc(a.sub)}</small></div><time>${new Date(a.t).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</time></li>`).join('') : '<li class="note">Nothing here yet.</li>');
 }
 function drawEq() {
-  const s = $('eqSvg'), W = s.clientWidth, H = s.clientHeight, v = S.eq.map(e => e.v);
+  const r = S.eqRange || 'live', L = S.eqLong || [], src0 = r === 'live' ? S.eq : r === '1h' ? L.slice(-60) : r === '24h' ? L.slice(-1440) : L, src = src0.length > 1 ? src0 : S.eq;
+  const st = Math.max(1, Math.ceil(src.length / 400)), s = $('eqSvg'), W = s.clientWidth, H = s.clientHeight, v = src.filter((_, i) => i % st === 0).map(e => e.v);
+  $('eqRange').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === r));
   if (!W) return;
   s.innerHTML = v.length > 1 ? lineSVG(v, 2, 6, W - 4, H - 12, '#ff3b4f', true) : '';
+}
+let curC = null;
+function overlays(c, k) {
+  const C = CS.a; if (!C || k.length < 2) return '';
+  const sy = v => clamp(C.y + (C.hi - v) / (C.hi - C.lo || 1) * C.h, C.y, C.y + C.h), xs = i => C.x + i * C.bw + C.bw / 2, cl = k.map(x => x.c);
+  const line = (v, col) => `<path d="M${v.map((y, i) => xs(i).toFixed(1) + ',' + sy(y).toFixed(1)).join('L')}" fill="none" stroke="${col}" stroke-width="1.4" opacity=".85"/>`;
+  let o = k.length >= 10 ? line(ema(cl, 9), '#ffd166') + line(ema(cl, 21), '#7fb4ff') + `<text x="${C.x + 4}" y="${C.y + C.h - 4}" font-size="10" fill="#ffd166">EMA 9</text><text x="${C.x + 44}" y="${C.y + C.h - 4}" font-size="10" fill="#7fb4ff">EMA 21</text>` : '';
+  const p = S.pos.find(x => x.id === c.id);
+  if (p) { const P = S.p[p.floor], tp = P.tp * (p.tpM || 1), sl = P.sl * (p.slM || 1);
+    for (const [v, n, col] of [[p.entry, 'entry', '#ffffff'], [p.entry * (1 - sl / 100), p.half ? 'stop (now breakeven)' : 'stop', '#ff3b4f'], [p.entry * (1 + tp / 100), 'target', '#3ee08f'], ...(p.half ? [] : [[p.entry * (1 + tp / 200), 'half', '#9fe8c0']])]) {
+      if (v > C.hi || v < C.lo) continue;
+      const y = sy(v); o += `<line x1="${C.x}" x2="${C.x + C.w}" y1="${y}" y2="${y}" stroke="${col}" stroke-dasharray="6 4" opacity=".7"/><text x="${C.x + 4}" y="${y - 3}" font-size="10" fill="${col}">${n} ${px(v)}</text>`; } }
+  return o;
 }
 function drawAnalysis() {
   const list = cands[S.floor] || [];
@@ -1025,12 +1102,14 @@ function drawAnalysis() {
   $('anN').textContent = `${Object.values(cands).reduce((a, l) => a + l.length, 0)} scanned`;
   if (!c) { $('anHead').innerHTML = '<b>Waiting for the scanner</b>'; s.innerHTML = ''; $('rulesBox').innerHTML = ''; $('verdict').textContent = ''; return; }
   $('anHead').innerHTML = `<b>${esc(c.sym)}</b><span class="chip"><em>price</em>${px(c.price)}</span><span class="chip"><em>1h</em><span class="${cls(c.h1)}">${pct(c.h1)}</span></span><span class="chip"><em>liq</em>${big(c.liq)}</span><span class="chip"><em>vol 1h</em>${big(c.vol1h)}</span>${c.url && /^https:\/\//.test(c.url) ? `<a class="chip" href="${esc(c.url)}" target="_blank" rel="noopener" style="color:var(--ink)">open ↗</a>` : ''}`;
-  const k = candlesNow(c).slice(-60);
+  curC = c; const tf = S.tf || '1m'; $('tfSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tf === tf));
+  if (document.activeElement !== $('alPx') && $('alPx').dataset.for !== c.id) { $('alPx').value = ''; $('alPx').placeholder = px(c.price).replace('$', ''); $('alPx').dataset.for = c.id; }
+  const k = candlesNow(c, tf).slice(-60);
   if (W) {
     const pad = W < 520 ? 4 : 8, vh = 28;
     const vmax = Math.max(1, ...k.map(x => x.v || 0));
     setPT(c.id, livePx(c) || c.price);
-    s.innerHTML = candleSVG(k, pad, 8, W - pad * 2, H - vh - 22, {pfx: 'a', key: c.id}) + k.map((x, i) => `<rect x="${pad + i * (W - pad * 2) / k.length}" y="${H - 4 - (x.v || 0) / vmax * vh}" width="${Math.max(1, (W - pad * 2) / k.length * .6)}" height="${(x.v || 0) / vmax * vh}" fill="#ff3b4f" opacity=".35"/>`).join('');
+    s.innerHTML = candleSVG(k, pad, 8, W - pad * 2, H - vh - 22, {pfx: 'a', key: c.id}) + overlays(c, k) + k.map((x, i) => `<rect x="${pad + i * (W - pad * 2) / k.length}" y="${H - 4 - (x.v || 0) / vmax * vh}" width="${Math.max(1, (W - pad * 2) / k.length * .6)}" height="${(x.v || 0) / vmax * vh}" fill="#ff3b4f" opacity=".35"/>`).join('');
   }
   $('rulesBox').innerHTML = c.rules.map(r => `<li class="${r.ok ? 'ok' : r.ok == null ? '' : 'no'}"><span>${r.ok ? '✓' : r.ok == null ? '…' : '✕'}</span><span>${r.n} ${esc(r.l)}<small>${esc(r.d)}</small></span></li>`).join('');
   const an = c.an || {score: heuristic(c), by: 'heuristic', reason: ''}, sig = c.sig !== undefined ? c.sig : pickStrategy(c, k), need = S.p[c.floor].minScore + (riskOff(c.floor) ? 8 : 0);
@@ -1038,7 +1117,7 @@ function drawAnalysis() {
 }
 function renderDrawer() {
   const R = S.rules;
-  $('rLiq').value = R.minLiq; $('rVol').value = R.minVol1h; $('rRocket').value = R.rocketH1; $('rSell').value = R.sellRatio; $('rLoss').value = R.maxLosses; $('rStart').value = R.start; $('rRisk').value = R.riskPct; $('rDay').value = R.dailyLoss; $('rLiqPump').value = R.minLiqPump; $('rPerFloor').value = R.perFloor; $('rCool').value = R.cooldown; $('rNotify').checked = !!R.notify;
+  $('rLiq').value = R.minLiq; $('rVol').value = R.minVol1h; $('rRocket').value = R.rocketH1; $('rSell').value = R.sellRatio; $('rLoss').value = R.maxLosses; $('rStart').value = R.start; $('rRisk').value = R.riskPct; $('rDay').value = R.dailyLoss; $('rLiqPump').value = R.minLiqPump; $('rPerFloor').value = R.perFloor; $('rCool').value = R.cooldown; $('rNotify').checked = !!R.notify; $('rSound').checked = !!R.sound;
   $('parT').innerHTML = '<tr><th>Floor</th><th>Min score</th><th>Take profit</th><th>Stop loss</th><th>Rocket limit 1h</th><th>Trades</th><th>Avg last 8</th></tr>' + FK.map(f => { const P = S.p[f], n = S.closed.filter(t => t.floor === f).length;
     return `<tr><td>${FLOORS[f].name}</td><td>${P.minScore}</td><td>${P.tp}%</td><td>${P.sl}%</td><td>${Math.min(P.rocketH1, R.rocketH1)}%</td><td>${n}</td><td class="${cls(P.edge)}">${n ? pct(P.edge) : 'n/a'}</td></tr>`; }).join('');
   const fl = [['All floors', S.closed], ...FK.map(f => [FLOORS[f].name, S.closed.filter(t => t.floor === f)])];
@@ -1049,6 +1128,9 @@ function renderDrawer() {
   $('stratT').innerHTML = '<tr><th>Strategy</th><th>Floors</th><th>Trades</th><th>Win rate</th><th>Per trade</th><th>P&amp;L</th><th>Status</th><th>On</th></tr>' + STRATS.map(st => { const s = stats(stratTrades(st.k)), states = st.floors.map(f => stratState(st.k, f)), bench = st.floors.filter((f, i) => states[i] === 'benched').map(f => FLOORS[f].name);
     return `<tr><td>${st.n}</td><td>${st.floors.map(f => FLOORS[f].name).join(', ')}</td><td>${s.n}</td><td>${s.n ? s.wr.toFixed(0) + '%' : 'n/a'}</td><td class="${cls(s.exp)}">${s.n ? pct(s.exp) : 'n/a'}</td><td class="${cls(s.pnl)}">${money(s.pnl)}</td><td>${S.stratOff?.[st.k] ? 'off' : bench.length ? 'benched on ' + bench.join(', ') : 'active'}</td><td><input type="checkbox" data-strat="${st.k}" ${S.stratOff?.[st.k] ? '' : 'checked'} style="width:20px;height:20px"></td></tr>`; }).join('');
   $('histT').innerHTML = '<tr><th>Closed</th><th>Coin</th><th>Floor</th><th>Strategy</th><th>Result</th><th>P&amp;L</th><th>Exit</th><th>Held</th></tr>' + (S.closed.length ? S.closed.slice(-60).reverse().map(t => `<tr><td>${new Date(t.t).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</td><td>${esc(t.sym)}</td><td>${FLOORS[t.floor]?.name || ''}</td><td>${esc(t.stratN || 'Analyst')}</td><td class="${cls(t.pp)}">${pct(t.pp)}</td><td class="${cls(t.pnl)}">${money(t.pnl)}</td><td>${esc(t.why)}${t.half ? ' (half taken)' : ''}</td><td>${t.mins}m</td></tr>`).join('') : '<tr><td colspan="8">No closed trades yet.</td></tr>');
+  $('alList').innerHTML = S.alerts?.length ? S.alerts.map((a, i) => `<div style="display:flex;gap:8px;align-items:center;margin:4px 0">${esc(a.sym)} · ${FLOORS[a.floor].name} · ${a.dir} ${px(a.px)} <button class="btn" style="min-height:30px;padding:0 10px;font-size:12px" data-al="${i}">Remove</button></div>`).join('') : 'No alerts. Set one under the analysis chart.';
+  $('wifT').innerHTML = '<tr><th>Floor</th><th>Trades with price paths</th><th>Actual result</th><th>With current settings</th><th>Trades it would skip</th></tr>' + FK.map(f => { const T = S.closed.filter(t => t.floor === f && t.path?.length > 1), r = score(T, S.p[f]), act = T.reduce((a, t) => a + t.pp, 0);
+    return `<tr><td>${FLOORS[f].name}</td><td>${T.length}</td><td class="${cls(act)}">${T.length ? pct(act) : 'n/a'}</td><td class="${cls(r.sum)}">${T.length ? pct(r.sum) : 'n/a'}</td><td>${T.length - r.n}</td></tr>`; }).join('');
   $('lessons').innerHTML = S.lessons.length ? S.lessons.slice(-20).reverse().map(l => `<li><b>${esc(l.text)}</b> · ${esc(l.ch)}</li>`).join('') : '<li>No lessons yet. Once a floor has 12 closed trades, the Reviewer tests new settings every 6 trades and keeps only what holds up on the newest trades.</li>';
   $('liveNote').textContent = MODE.live
     ? `Real live prices from DexScreener (Pump.fun and FOMO coins), CoinGecko plus Hyperliquid (Robinhood coins) and Hyperliquid (BTC, ETH). Grok is ${MODE.grok ? 'on (' + MODE.model + ')' : 'off: paste your xAI key below to turn it on'}. Orders are paper only.`
@@ -1059,16 +1141,16 @@ function renderDrawer() {
 // ---------- navigation and controls ----------
 function go(f, fromAuto) {
   if (!FLOORS[f]) return;
-  S.floor = f; if (!fromAuto) S.dwell = 0; sel = null;
-  if (location.hash !== '#' + f) history.replaceState(null, '', '#' + f);
+  S.floor = f; if (!fromAuto) { S.dwell = 0; S.view = 'floor'; } sel = null;
+  if (S.view !== 'overview' && location.hash !== '#' + f) history.replaceState(null, '', '#' + f);
   lastScan = 0; render(); scout(f).then(render);
 }
-$('nav').innerHTML = FK.map(f => `<a href="#${f}" data-f="${f}"><svg viewBox="0 0 40 40">${logo(f, FLOORS[f].color)}</svg><span>${FLOORS[f].room}/4 ${FLOORS[f].name}</span></a>`).join('') +
+$('nav').innerHTML = '<a href="#overview" data-f="overview"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#2a2b34"/><g fill="#fff"><rect x="8" y="8" width="10" height="10" rx="2"/><rect x="22" y="8" width="10" height="10" rx="2"/><rect x="8" y="22" width="10" height="10" rx="2"/><rect x="22" y="22" width="10" height="10" rx="2"/></g></svg><span>All floors</span></a>' + FK.map(f => `<a href="#${f}" data-f="${f}"><svg viewBox="0 0 40 40">${logo(f, FLOORS[f].color)}</svg><span>${FLOORS[f].room}/4 ${FLOORS[f].name}</span><em class="badge" id="bd-${f}"></em></a>`).join('') +
   '<span class="sp"></span><button class="btn" id="autoBtn"></button><button class="btn" id="runBtn"></button><button class="btn" id="setBtn">Settings</button>';
 $('team').innerHTML = TEAM.map(t => `<span title="${t.n}: ${t.job}" style="border-color:${t.c};color:${t.c}">${t.k}</span>`).join('');
 $('filt').innerHTML = [['all', 'All'], ['trades', 'Trades'], ['rules', 'Rules'], ['learn', 'Lessons']].map(([k, l]) => `<button data-filt="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
-$('nav').addEventListener('click', e => { const a = e.target.closest('a[data-f]'); if (a) { e.preventDefault(); S.auto = false; go(a.dataset.f); } });
-addEventListener('hashchange', () => { const f = location.hash.slice(1); if (FLOORS[f] && f !== S.floor) { S.auto = false; go(f); } });
+$('nav').addEventListener('click', e => { const a = e.target.closest('a[data-f]'); if (a) { e.preventDefault(); if (a.dataset.f === 'overview') { S.view = 'overview'; history.replaceState(null, '', '#overview'); render(); return; } S.auto = false; go(a.dataset.f); } });
+addEventListener('hashchange', () => { const f = location.hash.slice(1); if (f === 'overview') { S.view = 'overview'; render(); return; } if (FLOORS[f] && f !== S.floor) { S.auto = false; go(f); } });
 $('autoBtn').onclick = () => { S.auto = !S.auto; S.dwell = 0; render(); save(); };
 $('runBtn').onclick = () => { S.running = !S.running; log('learn', S.running ? 'Bot started' : 'Bot paused', S.running ? 'Scanning and trading on paper' : 'Holding positions, no new buys'); render(); save(); };
 $('setBtn').onclick = () => { renderDrawer(); updInfo(); $('drawer').classList.add('open'); $('dClose').focus(); };
@@ -1077,12 +1159,12 @@ $('drawer').addEventListener('click', e => { if (e.target.id === 'drawer') $('dr
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { $('drawer').classList.remove('open'); return; }
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (/^[1-4]$/.test(e.key)) { S.auto = false; go(FK[+e.key - 1]); }
+  if (/^[1-4]$/.test(e.key)) { S.auto = false; go(FK[+e.key - 1]); } else if (e.key === '0') { S.view = 'overview'; history.replaceState(null, '', '#overview'); render(); }
   else if (e.key === 'a') $('autoBtn').click(); else if (e.key === 'p') $('runBtn').click(); else if (e.key === 's') $('setBtn').click();
 });
 $('saveRules').onclick = () => {
   const n = (id, d) => { const v = +$(id).value; return isFinite(v) && v > 0 ? v : d; }, R = S.rules;
-  Object.assign(R, {minLiq: n('rLiq', R.minLiq), minVol1h: n('rVol', R.minVol1h), rocketH1: n('rRocket', R.rocketH1), sellRatio: n('rSell', R.sellRatio), maxLosses: Math.round(n('rLoss', R.maxLosses)), riskPct: clamp(n('rRisk', R.riskPct), .25, 5), dailyLoss: clamp(n('rDay', R.dailyLoss), 1, 50), minLiqPump: Math.max(R.minLiq, +$('rLiqPump').value || 0), perFloor: Math.round(clamp(n('rPerFloor', R.perFloor), 1, 5)), cooldown: Math.max(0, +$('rCool').value || 0), notify: $('rNotify').checked});
+  Object.assign(R, {minLiq: n('rLiq', R.minLiq), minVol1h: n('rVol', R.minVol1h), rocketH1: n('rRocket', R.rocketH1), sellRatio: n('rSell', R.sellRatio), maxLosses: Math.round(n('rLoss', R.maxLosses)), riskPct: clamp(n('rRisk', R.riskPct), .25, 5), dailyLoss: clamp(n('rDay', R.dailyLoss), 1, 50), minLiqPump: Math.max(R.minLiq, +$('rLiqPump').value || 0), perFloor: Math.round(clamp(n('rPerFloor', R.perFloor), 1, 5)), cooldown: Math.max(0, +$('rCool').value || 0), notify: $('rNotify').checked, sound: $('rSound').checked});
   const st = n('rStart', R.start); if (st !== R.start && !S.closed.length && !S.pos.length) { S.cash = st; R.start = st; S.eq = []; }
   log('learn', 'Rules updated', `liq ${big(R.minLiq)} · vol ${big(R.minVol1h)} · rocket ${R.rocketH1}% · sells < ${R.sellRatio}x · ${R.maxLosses} losses`); save(); renderDrawer(); render();
 };
@@ -1123,9 +1205,33 @@ $('uApply').onclick = () => { save(); $('uApply').textContent = 'Restarting…';
 $('verBtn').onclick = () => { renderDrawer(); updInfo(); $('drawer').classList.add('open'); $('uCheck').focus(); };
 $('stratT').addEventListener('change', e => { const k = e.target.dataset.strat; if (!k) return; S.stratOff = S.stratOff || {}; S.stratOff[k] = !e.target.checked; log('learn', `${STRATS.find(s => s.k === k).n} switched ${e.target.checked ? 'on' : 'off'}`, 'by you'); save(); renderDrawer(); });
 $('copyCsv').onclick = async () => { const rows = [['closed', 'coin', 'floor', 'strategy', 'pnl_pct', 'pnl_usd', 'exit', 'minutes'], ...S.closed.map(t => [new Date(t.t).toISOString(), t.sym, t.floor, t.stratN || 'Analyst', t.pp.toFixed(2), t.pnl.toFixed(2), t.why, t.mins])]; try { await navigator.clipboard.writeText(rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')); $('copyCsv').textContent = 'Copied'; } catch { $('copyCsv').textContent = 'Copy blocked'; } setTimeout(() => $('copyCsv').textContent = 'Copy as CSV', 1500); };
+function checkAlerts() {
+  if (!S.alerts?.length) return;
+  const all = [...S.pos, ...Object.values(cands).flat()];
+  S.alerts = S.alerts.filter(a => { const c = all.find(x => x.id === a.id); if (!c) return true; const v = c.px ?? c.price;
+    if ((a.dir === 'above' && v >= a.px) || (a.dir === 'below' && v <= a.px)) { log('rule', `Alert: ${a.sym} ${a.dir} ${px(a.px)}`, `now ${px(v)} · ${FLOORS[a.floor].name}`, a.floor); notify(`${a.sym} is ${a.dir} ${px(a.px)}`, `now ${px(v)}`); beep(a.dir === 'above'); return false; }
+    return true; });
+}
+$('alAdd').onclick = () => { const v = +$('alPx').value; if (!curC || !(v > 0)) { $('alPx').focus(); return; } S.alerts = S.alerts || []; S.alerts.push({id: curC.id, sym: curC.sym, floor: curC.floor, dir: $('alDir').value, px: v}); log('learn', `Alert set on ${curC.sym}`, `${$('alDir').value} ${px(v)}`, curC.floor); $('alPx').value = ''; save(); render(); };
+$('askBtn').onclick = async () => {
+  const q = $('askQ').value.trim(), a = $('askA'); if (!curC || !q) return; a.hidden = false;
+  if (!MODE.grok) { a.textContent = 'Add your xAI key in Settings to ask Grok.'; return; }
+  a.textContent = 'Grok is thinking…'; $('askBtn').disabled = true;
+  try { const c = curC; a.textContent = await grokCall('ask', {question: q, coin: {sym: c.sym, floor: c.floor, price: c.price, h1: c.h1, h24: c.h24, liq: c.liq, vol1h: c.vol1h, buys1h: c.buys1h, sells1h: c.sells1h, ageMin: c.ageMin}, rules: c.rules?.map(r => ({rule: r.l, ok: r.ok, detail: r.d})), setup: c.sig || null, holding: S.pos.find(p => p.id === c.id) ? 'yes' : 'no'}); }
+  catch (e) { a.textContent = 'Grok could not answer: ' + e.message; }
+  $('askBtn').disabled = false;
+};
+$('askQ').addEventListener('keydown', e => { if (e.key === 'Enter') $('askBtn').click(); });
+$('alList').addEventListener('click', e => { const b = e.target.closest('[data-al]'); if (!b) return; S.alerts.splice(+b.dataset.al, 1); save(); renderDrawer(); });
+$('bkCopy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(S)); $('bkCopy').textContent = 'Copied'; } catch { $('bkTxt').value = JSON.stringify(S); $('bkCopy').textContent = 'Copied into the box below'; } setTimeout(() => $('bkCopy').textContent = 'Copy backup', 2000); };
+$('bkLoad').onclick = () => { try { const v = JSON.parse($('bkTxt').value); if (!v || !v.p || !v.rules || !Array.isArray(v.pos)) throw new Error('not a GROKBOT backup'); S = v; S.rules = {...DEFAULT_RULES, ...S.rules}; save(); location.reload(); } catch (e) { $('bkTxt').value = ''; $('bkTxt').placeholder = 'That did not look like a GROKBOT backup: ' + e.message; } };
 $('copyJ').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({rules: S.rules, params: S.p, closed: S.closed, lessons: S.lessons}, null, 1)); $('copyJ').textContent = 'Copied'; } catch { $('copyJ').textContent = 'Copy blocked'; } setTimeout(() => $('copyJ').textContent = 'Copy trade journal', 1500); };
-$('scanList').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; sel = (cands[S.floor] || []).find(c => c.id === b.dataset.id); render(); });
-$('holds').addEventListener('click', e => { const b = e.target.closest('[data-sell]'); if (!b) return; const p = S.pos.find(x => x.id === b.dataset.sell); if (p) { sell(p, 'sold by you'); render(); save(); } });
+$('srch').addEventListener('input', () => render());
+$('ov').addEventListener('click', e => { const c = e.target.closest('[data-go]'); if (c) { S.auto = false; S.view = 'floor'; go(c.dataset.go); } });
+$('eqRange').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; S.eqRange = b.dataset.r; drawEq(); save(); });
+$('tfSeg').addEventListener('click', e => { const b = e.target.closest('[data-tf]'); if (!b) return; S.tf = b.dataset.tf; drawAnalysis(); save(); });
+$('scanList').addEventListener('click', e => { const st = e.target.closest('[data-star]'); if (st) { e.stopPropagation(); S.watch = S.watch || {}; const id = st.dataset.star, c = (cands[S.floor] || []).find(x => x.id === id); if (S.watch[id]) delete S.watch[id]; else if (c) S.watch[id] = {floor: c.floor, sym: c.sym}; save(); render(); return; } const b = e.target.closest('[data-id]'); if (!b) return; sel = (cands[S.floor] || []).find(c => c.id === b.dataset.id); render(); });
+$('holds').addEventListener('click', e => { const b = e.target.closest('[data-sell]'); if (!b) { const card = e.target.closest('[data-pos]'); if (card) { const p = S.pos.find(x => x.id === card.dataset.pos); if (p) { S.auto = false; if (S.floor !== p.floor) go(p.floor); sel = {id: p.id}; render(); } } return; } const p = S.pos.find(x => x.id === b.dataset.sell); if (p) { sell(p, 'sold by you'); render(); save(); } });
 $('filt').addEventListener('click', e => { const b = e.target.closest('[data-filt]'); if (!b) return; filter = b.dataset.filt; $('filt').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
 const ro = new ResizeObserver(() => { drawEq(); drawAnalysis(); }); ro.observe($('eqSvg')); ro.observe($('anSvg'));
 
@@ -1137,6 +1243,8 @@ function tick() {
     manageExits(); dayGuard();
     autoRotate();
     S.eq.push({t: S.clock, v: equity()}); if (S.eq.length > 600) S.eq.shift();
+    S.eqLong = S.eqLong || []; if (!S.eqLong.length || Date.now() - S.eqLong.at(-1).t >= 60000) { S.eqLong.push({t: Date.now(), v: equity()}); if (S.eqLong.length > 20000) S.eqLong.splice(0, 5000); }
+    checkAlerts();
     if (!document.hidden) render(); else trackDD();
     if (Date.now() - lastSave > 3000) { save(); lastSave = Date.now(); }
   } catch (e) { console.error(e); }
@@ -1166,7 +1274,7 @@ async function boot() {
   else { S.clock = Date.now(); openWS(); liveLoop(); }
   if (!MODE.live && NATIVE) setInterval(async () => { try { await hl({type: 'allMids'}, 0); save(); location.reload(); } catch {} }, 20000);
   if (!S.act.length) log('learn', 'Desk opened', `${MODE.live ? 'Live prices' : 'Simulated market'} · team on duty: ${TEAM.map(t => t.n).join(', ')} · start ${money(S.rules.start)}`);
-  const h = location.hash.slice(1); if (FLOORS[h]) S.floor = h;
+  const h = location.hash.slice(1); if (FLOORS[h]) { S.floor = h; S.view = 'floor'; } else if (h === 'overview') S.view = 'overview';
   go(S.floor);
   setInterval(tick, 1000);
   requestAnimationFrame(frame);
