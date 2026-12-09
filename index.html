@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="grokbot-version" content="10">
+<meta name="grokbot-version" content="11">
 <title>GROKBOT Terminal</title>
 <meta name="claude:search" content="A dark trading-floor terminal where a team of AI bots scans four trading floors (Pump.fun, Robinhood, FOMO and Hyperliquid), checks six safety rules before every paper trade, and tunes its own settings after each result. It looks like a neon-red isometric office with desks, monitors, a big main screen chart, a balance readout, an analysis chart and an activity feed. Also called a crypto bot dashboard or memecoin paper trading simulator.">
 <script type="application/json" id="claude-artifacts-manifest">{"desktop":{"permissions":[]}}</script>
@@ -146,7 +146,7 @@ th:first-child,td:first-child{text-align:left}
   <div class="logo"><svg viewBox="0 0 32 32"><path d="M6 28V14a10 10 0 0 1 20 0v14l-3.3-2.5L19.4 28l-3.4-2.5L12.6 28l-3.3-2.5z" fill="#fff"/><circle cx="12.5" cy="14" r="2.2" fill="#111"/><circle cx="19.5" cy="14" r="2.2" fill="#111"/></svg>GROKBOT <svg viewBox="0 0 32 32" style="width:20px;height:20px"><circle cx="16" cy="16" r="13" fill="none" stroke="#ff3b4f" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#ff3b4f"/></svg></div>
   <div class="mains">main screen: <b id="mainSym">…</b> <span id="mainChg"></span></div>
   <div class="team" id="team" aria-label="AI team"></div>
-  <button class="ver" id="verBtn" title="Updates">v10</button><span class="pill" id="pill">PAPER</span><span class="mode" id="mode">Simulated market</span><span class="mode" id="moodLbl"></span><span class="health" id="health"></span>
+  <button class="ver" id="verBtn" title="Updates">v11</button><span class="pill" id="pill">PAPER</span><span class="mode" id="mode">Simulated market</span><span class="mode" id="moodLbl"></span><span class="health" id="health"></span>
 </header>
 <p class="banner" id="banner" hidden></p>
 <nav class="nav" id="nav" aria-label="Trading floors"></nav>
@@ -297,19 +297,31 @@ const TEAM = [
   {k: 'GK', n: 'Gatekeeper', c: '#c79bff', job: 'checks the 6 rules'},
   {k: 'GR', n: 'Grok', c: '#ffffff', job: 'scores the setup'},
   {k: 'RK', n: 'Risk', c: '#3ee08f', job: 'sizes 10% per coin'},
-  {k: 'RV', n: 'Reviewer', c: '#ffad5c', job: 'learns from every exit'}
+  {k: 'RV', n: 'Reviewer', c: '#ffad5c', job: 'learns from every exit'},
+  {k: 'HU', n: 'Hunter', c: '#ff7eb6', job: 'scans the other 3 floors in the background'},
+  {k: 'WW', n: 'Whale Watcher', c: '#4dd0e1', job: 'spots sudden heavy buying and boosts those setups'},
+  {k: 'RD', n: 'Rug Detective', c: '#b0bec5', job: 'runs the on-chain rug and honeypot check'},
+  {k: 'LG', n: 'Liquidity Guard', c: '#81c784', job: 'exits if a pool loses its liquidity'},
+  {k: 'PT', n: 'Profit Taker', c: '#ffe082', job: 'takes half profit at half the target'},
+  {k: 'SK', n: 'Stop Keeper', c: '#ef9a9a', job: 'runs stops, breakeven and trailing stops'},
+  {k: 'ST', n: 'Strategist', c: '#9fa8da', job: 'picks the best strategy for each coin'},
+  {k: 'MW', n: 'Market Watcher', c: '#80cbc4', job: 'reads BTC and SOL for the market mood'},
+  {k: 'AC', n: 'Accountant', c: '#bcaaa4', job: 'tracks costs and daily P&L'},
+  {k: 'DT', n: 'Data Tech', c: '#90caf9', job: 'watches the data feeds and retries failures'}
 ];
-const DEFAULT_RULES = {minLiq: 40000, minVol1h: 50000, rocketH1: 60, sellRatio: 2, maxLosses: 2, start: 150, riskPct: 1.5, dailyLoss: 5, minLiqPump: 75000, perFloor: 3, cooldown: 30, notify: true, sound: true};
+const DEFAULT_RULES = {minLiq: 40000, minVol1h: 50000, rocketH1: 100, sellRatio: 2, maxLosses: 2, start: 150, riskPct: 1.5, dailyLoss: 5, minLiqPump: 40000, perFloor: 3, cooldown: 30, notify: true, sound: true};
 
 // ---------- state ----------
 let KEY = 'grokbot.v1';
 function fresh(r = DEFAULT_RULES) {
   const p = {};
-  for (const f of FK) p[f] = {minScore: 60, tp: FLOORS[f].tp, sl: FLOORS[f].sl, rocketH1: r.rocketH1, rocketM5: 15, edge: 0, reviewedAt: 0};
+  for (const f of FK) p[f] = {minScore: (f === 'robinhood' || f === 'hyperliquid') ? 50 : 55, tp: FLOORS[f].tp, sl: FLOORS[f].sl, rocketH1: r.rocketH1, rocketM5: 20, edge: 0, reviewedAt: 0};
   return {v: 1, rules: {...r}, cash: r.start, pos: [], closed: [], losses: {}, act: [], eq: [], p, lessons: [], floor: 'pumpfun', auto: true, running: true, clock: Date.now(), dwell: 0, seen: {}};
 }
 let S = fresh();
-function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.p && v.rules) S = v; } catch {} S.rules = {...DEFAULT_RULES, ...S.rules}; }
+function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.p && v.rules) S = v; } catch {} S.rules = {...DEFAULT_RULES, ...S.rules};
+  if (!S.mig11) { S.mig11 = true; if (S.rules.rocketH1 === 60) S.rules.rocketH1 = 100; if (S.rules.minLiqPump === 75000) S.rules.minLiqPump = 40000;
+    for (const f of FK) { const P = S.p[f]; if (!P) continue; P.minScore = Math.min(P.minScore, (f === 'robinhood' || f === 'hyperliquid') ? 50 : 55); if (P.rocketH1 <= 60) P.rocketH1 = S.rules.rocketH1; P.rocketM5 = 20; P.reviewedAt = 0; } } }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const MODE = {live: false, grok: false, model: 'grok-4.7'};
 let KEYS = {}; try { KEYS = JSON.parse(localStorage.getItem('grokbot.key')) || {}; } catch {}
@@ -379,7 +391,7 @@ const NATIVE = window.grokbot || null; // present in the desktop app
 const RH = {BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', DOGE: 'dogecoin', SHIB: 'shiba-inu', AVAX: 'avalanche-2', LINK: 'chainlink', UNI: 'uniswap', LTC: 'litecoin', BCH: 'bitcoin-cash', ETC: 'ethereum-classic', XLM: 'stellar', AAVE: 'aave', COMP: 'compound-governance-token', XTZ: 'tezos', ADA: 'cardano', XRP: 'ripple', PEPE: 'pepe', BONK: 'bonk', WIF: 'dogwifcoin', POPCAT: 'popcat', PENGU: 'pudgy-penguins', TRUMP: 'official-trump', SUI: 'sui', ARB: 'arbitrum', OP: 'optimism', HBAR: 'hedera-hashgraph', ONDO: 'ondo-finance', MOODENG: 'moo-deng', PNUT: 'peanut-the-squirrel', VIRTUAL: 'virtual-protocol'};
 const HEALTH = {};
 const SRC = {'api.dexscreener.com': 'DexScreener', 'api.hyperliquid.xyz': 'Hyperliquid', 'api.coingecko.com': 'CoinGecko', 'api.geckoterminal.com': 'GeckoTerminal', 'api.mainnet-beta.solana.com': 'Solana RPC', 'api.x.ai': 'Grok'};
-const mark = (url, ok, msg) => { const h = new URL(url).host, e = HEALTH[h] || (HEALTH[h] = {}); if (ok) e.ok = Date.now(); else { e.err = Date.now(); e.msg = String(msg).slice(0, 80); } };
+const mark = (url, ok, msg) => { const h = new URL(url).host, e = HEALTH[h] || (HEALTH[h] = {}); if (ok) e.ok = Date.now(); else { try { crew('DT', 'rack', `retrying ${SRC[h] || h}`, 3000, true); } catch {} e.err = Date.now(); e.msg = String(msg).slice(0, 80); } };
 async function net1(url, opts) {
   if (NATIVE) return NATIVE.fetchJSON(url, opts);
   const r = await fetch(url, {...opts, signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined});
@@ -538,15 +550,16 @@ const closes = k => k.map(x => x.c);
 function ema(v, n) { const a = 2 / (n + 1); let e = v[0]; const out = [e]; for (let i = 1; i < v.length; i++) { e = v[i] * a + e * (1 - a); out.push(e); } return out; }
 function rsi(v, n = 14) { if (v.length <= n) return 50; let g = 0, l = 0; for (let i = v.length - n; i < v.length; i++) { const d = v[i] - v[i - 1]; if (d > 0) g += d; else l -= d; } return l ? 100 - 100 / (1 + g / l) : 100; }
 const STRATS = [
-  {k: 'mom', n: 'Momentum', floors: ['pumpfun', 'fomo', 'robinhood'], tpM: 1, slM: 1, fn(c) {
-    if (c.h1 < 8 || c.h1 > 45 || (c.m5 != null && c.m5 < 0)) return null;
+  {k: 'mom', n: 'Momentum', floors: ['pumpfun', 'fomo', 'robinhood', 'hyperliquid'], tpM: 1, slM: 1, fn(c) {
+    const big = c.floor === 'robinhood' || c.floor === 'hyperliquid';
+    if ((big ? c.h1 < .8 || c.h1 > 10 : c.h1 < 5 || c.h1 > 60) || (c.m5 != null && c.m5 < (big ? -.1 : -1))) return null;
     const br = bratio(c), acc = c.vol5m * 12 / (c.vol1h || 1);
-    if ((br != null && br < .52) || acc < .9) return null;
-    return {s: 50 + Math.min(18, c.h1 * .45) + (br != null ? (br - .5) * 60 : 4) + Math.min(14, (acc - .9) * 14), why: `up ${pct(c.h1)} in 1h, volume running ${acc.toFixed(1)}x the hourly pace`};
+    if ((br != null && br < .5) || acc < .8) return null;
+    return {s: 52 + Math.min(18, c.h1 * (big ? 4 : .45)) + (br != null ? (br - .5) * 60 : 4) + Math.min(14, (acc - .9) * 14), why: `up ${pct(c.h1)} in 1h, volume running ${acc.toFixed(1)}x the hourly pace`};
   }},
   {k: 'dip', n: 'Dip buy', floors: ['pumpfun', 'fomo', 'robinhood', 'hyperliquid'], tpM: .8, slM: .9, fn(c) {
     if (c.m5 == null) return null;
-    const big = c.floor === 'robinhood' || c.floor === 'hyperliquid', up = big ? 1.5 : 6, lo = big ? -.4 : -1.5, floor = big ? -4 : -12;
+    const big = c.floor === 'robinhood' || c.floor === 'hyperliquid', up = big ? .6 : 4, lo = big ? -.2 : -1, floor = big ? -4 : -15;
     if (c.h1 < up || c.m5 > lo || c.m5 < floor) return null;
     const br = bratio(c); if (br != null && br < .5) return null;
     return {s: 56 + Math.min(14, c.h1 * (big ? 3 : .4)) + Math.min(10, -c.m5 * (big ? 6 : 1.2)) + (br != null ? (br - .5) * 40 : 0), why: `pulled back ${pct(c.m5)} in 5m inside a ${pct(c.h1)} 1h uptrend`};
@@ -555,15 +568,15 @@ const STRATS = [
     if (k.length < 26) return null;
     const prev = k.slice(-26, -1), hi = Math.max(...prev.map(x => x.h)), vAvg = prev.reduce((a, x) => a + (x.v || 0), 0) / prev.length, last = k.at(-1);
     if (c.price <= hi * 1.002 || !vAvg) return null;
-    const vr = (last.v || 0) / vAvg; if (vr < 1.8) return null;
-    return {s: 58 + Math.min(20, (vr - 1.8) * 7) + Math.min(8, (c.price / hi - 1) * 400), why: `broke the ${px(hi)} high of the last 25 bars on ${vr.toFixed(1)}x volume`};
+    const vr = (last.v || 0) / vAvg; if (vr < 1.5) return null;
+    return {s: 58 + Math.min(20, (vr - 1.5) * 7) + Math.min(8, (c.price / hi - 1) * 400), why: `broke the ${px(hi)} high of the last 25 bars on ${vr.toFixed(1)}x volume`};
   }},
   {k: 'mr', n: 'Mean reversion', floors: ['robinhood', 'hyperliquid'], tpM: .6, slM: .8, needsK: true, fn(c, k) {
     if (k.length < 22) return null;
     const v = closes(k), w = v.slice(-20), m = w.reduce((a, b) => a + b, 0) / 20, sd = Math.sqrt(w.reduce((a, b) => a + (b - m) ** 2, 0) / 20) || 1e-12;
     const z = (c.price - m) / sd, r = rsi(v);
-    if (z > -2 || r > 32) return null;
-    return {s: 60 + Math.min(20, (-z - 2) * 15) + (32 - r) * .5, why: `${(-z).toFixed(1)} std devs under its 20-bar average, RSI ${r.toFixed(0)}`};
+    if (z > -1.6 || r > 38) return null;
+    return {s: 60 + Math.min(20, (-z - 1.6) * 15) + (38 - r) * .5, why: `${(-z).toFixed(1)} std devs under its 20-bar average, RSI ${r.toFixed(0)}`};
   }},
   {k: 'trend', n: 'Trend follow', floors: ['robinhood', 'hyperliquid'], tpM: 1.3, slM: 1, needsK: true, fn(c, k) {
     if (k.length < 50) return null;
@@ -575,8 +588,8 @@ const STRATS = [
   {k: 'launch', n: 'Launch surge', floors: ['pumpfun'], tpM: 1.2, slM: 1, fn(c) {
     if (c.ageMin == null || c.ageMin < 10 || c.ageMin > 180) return null;
     const turn = c.vol1h / (c.liq || 1), br = bratio(c);
-    if (turn < 1.2 || br == null || br < .58) return null;
-    return {s: 55 + Math.min(20, (turn - 1.2) * 10) + (br - .58) * 80, why: `${turn.toFixed(1)}x its liquidity traded in 1h, ${Math.round(br * 100)}% buys, ${c.ageMin}m old`};
+    if (turn < 1 || br == null || br < .55) return null;
+    return {s: 56 + Math.min(20, (turn - 1) * 10) + (br - .55) * 80, why: `${turn.toFixed(1)}x its liquidity traded in 1h, ${Math.round(br * 100)}% buys, ${c.ageMin}m old`};
   }}
 ];
 // ---------- Strategist: backs the strategies that are working on each floor, benches the ones that aren't ----------
@@ -588,7 +601,7 @@ function stratState(k, f) {
   if (S.bench[key] && S.closed.length < S.bench[key]) return 'benched';
   const last = stratTrades(k, f).slice(-10);
   if (last.length >= 8 && last.reduce((a, t) => a + t.pp, 0) < 0 && (!S.bench[key] || S.closed.length >= S.bench[key] + 8)) {
-    S.bench[key] = S.closed.length + 20;
+    S.bench[key] = S.closed.length + 20; crew('ST', 'board', 'benching a strategy', 3000);
     const st = STRATS.find(s => s.k === k);
     log('learn', `Strategist benched ${st.n} on ${FLOORS[f].name}`, `last ${last.length} trades lost money · retry after 20 more trades`, f);
     return 'benched';
@@ -611,7 +624,7 @@ function pickStrategy(c, k) {
 // ---------- market mood: memecoins follow SOL, majors follow BTC ----------
 const MOOD = {btc: 0, sol: 0, t: 0};
 async function updateMood() {
-  if (Date.now() - MOOD.t < 60000) return; MOOD.t = Date.now();
+  if (Date.now() - MOOD.t < 60000) return; MOOD.t = Date.now(); setTimeout(() => crew('MW', 'board', `BTC ${pct(MOOD.btc)} · SOL ${pct(MOOD.sol)}`, 3200), 1500);
   try {
     if (!MODE.live) { const ch = s => { const t = (SIM.robinhood || []).find(x => x.sym === s); if (!t) return 0; const H = t.hist; return (H.at(-1).c / H.at(-Math.min(60, H.length)).o - 1) * 100; }; MOOD.btc = ch('BTC'); MOOD.sol = ch('SOL'); }
     else { for (const [s, key] of [['BTC', 'btc'], ['SOL', 'sol']]) { const k = await hlCandles(s, '5m', 13, 60000); if (k.length > 1) MOOD[key] = (k.at(-1).c / k[0].o - 1) * 100; } }
@@ -621,7 +634,7 @@ const riskOff = f => (f === 'pumpfun' || f === 'fomo') ? MOOD.sol < -3 : MOOD.bt
 
 // ---------- analyst ----------
 function heuristic(c) {
-  let s = 50;
+  let s = c.buys1h == null ? 56 : 50;
   s += clamp(c.h1, -20, 30) * .7 - Math.max(0, c.h1 - 30) * .8;
   if (c.buys1h != null) s += (c.buys1h / (c.buys1h + c.sells1h + 1) - .5) * 60;
   s += Math.min(12, c.vol1h / Math.max(1, c.liq) * 8);
@@ -708,7 +721,7 @@ function buy(c, an, sig) {
 function takeHalf(p) {
   const liqNow = (p.liq || 1e9) * Math.max(.05, p.px / (p.fillPx || p.px)), q = p.qty / 2, k = costPct(p.floor, q * p.px, liqNow), out = k.fee + k.slip, val = q * p.px * (1 - out / 100);
   S.cash += val; S.costs = (S.costs || 0) + q * p.px * out / 100; p.qty -= q; p.realized = (p.realized || 0) + val; p.half = true;
-  crew('RK', 'rocket', `${p.sym}: took half`, 2600);
+  crew('PT', 'rocket', `${p.sym}: took half`, 2600);
   log('sell', `Took half on ${p.sym}`, `${pct((p.px / p.entry - 1) * 100)} · rest rides with a breakeven stop`, p.floor); notify(`Took half on ${p.sym}`, `${pct((p.px / p.entry - 1) * 100)} · ${FLOORS[p.floor].name}`);
 }
 function notify(t, b) { try { if (S.rules.notify && NATIVE && window.Notification) new Notification(t, {body: b, silent: true}); } catch {} }
@@ -725,7 +738,8 @@ function sell(p, why, manual) {
     S.losses[p.id] = (S.losses[p.id] || 0) + 1;
     if (S.losses[p.id] >= S.rules.maxLosses) log('rule', `${p.sym} is out`, `rule 5 · ${S.losses[p.id]} losses on this coin`, p.floor);
   }
-  crew('RV', 'radar', `${p.sym} ${pct(pp)}`, 3600); crew('RK', 'rocket', `sold ${p.sym}`, 2600);
+  crew('RV', 'radar', `${p.sym} ${pct(pp)}`, 3600); crew(/stop/.test(why) ? 'SK' : 'RK', 'rocket', `${why}: ${p.sym}`, 2600);
+  setTimeout(() => crew('AC', 'board', `today ${money(equity() - (S.day?.start ?? equity()))}`, 3000), 900);
   beep(pnl >= 0); notify(`Sold ${p.sym} ${pct(pp)}`, `${why} · ${FLOORS[p.floor].name}`);
   log(pnl >= 0 ? 'sell' : 'loss', `Sold ${p.sym}`, `${pct(pp)} after costs · ${why}${p.stratN ? ' · ' + p.stratN : ''} · exit cost ${out.toFixed(2)}%`, p.floor);
   review(p.floor);
@@ -745,7 +759,7 @@ function manageExits() {
   for (const p of [...S.pos]) {
     p.peak = Math.max(p.peak, p.px); p.spark.push(p.px); if (p.spark.length > 60) p.spark.shift();
     p.path = p.path || []; p.path.push(p.px / p.entry); if (p.path.length > 240) p.path = p.path.filter((_, i) => i % 2 === 0);
-    if (p.liqNow && p.liq && p.liqNow < p.liq * .6) { sell(p, 'liquidity pulled'); continue; }
+    if (p.liqNow && p.liq && p.liqNow < p.liq * .6) { crew('LG', 'radar', `${p.sym}: liquidity pulled!`, 3600); sell(p, 'liquidity pulled'); continue; }
     if (p.s1 != null && p.b1 > 15 && p.s1 > 3 * p.b1 && p.px < p.entry * (1 + S.p[p.floor].tp / 200)) { sell(p, 'sell pressure'); continue; }
     const why = exitReason(S.p[p.floor], p.px / p.entry, p.peak / p.entry, (S.clock - p.at) / 60000, FLOORS[p.floor].hold, p, p.half);
     if (why === 'half') takeHalf(p); else if (why) sell(p, why);
@@ -841,16 +855,23 @@ async function rugCheck(c) {
 }
 
 // ---------- scouting ----------
-let lastScan = 0, scouting = false;
+let lastScan = 0, scouting = false, huntI = 0; const LS = {};
 const GAP = {pumpfun: 6000, fomo: 6000, robinhood: 15000, hyperliquid: 4000};
 async function scout(f) {
-  if (scouting || (MODE.live && Date.now() - lastScan < GAP[f])) return;
-  scouting = true; lastScan = Date.now();
+  if (scouting || (MODE.live && Date.now() - (f === S.floor ? lastScan : LS[f] || 0) < GAP[f])) return;
+  scouting = true; LS[f] = Date.now(); if (f === S.floor) lastScan = Date.now();
   try { await scoutInner(f); } finally { scouting = false; }
+}
+let lastHunt = 0;
+function hunt() {
+  if (!S.running || scouting || Date.now() - lastHunt < (MODE.live ? 12000 : 3000)) return;
+  const others = FK.filter(f => f !== S.floor); const f = others[huntI++ % others.length]; lastHunt = Date.now();
+  crew('HU', 'rack', `hunting on ${FLOORS[f].name}`, 2500, true);
+  scout(f).then(() => { const n = (cands[f] || []).filter(c => c.status === 'buy').length; if (n) crew('HU', 'screen', `bought on ${FLOORS[f].name}!`, 3000); });
 }
 async function scoutInner(f) {
   updateMood();
-  crew('SC', 'rack', `scanning ${FLOORS[f].name}…`, 2500, true);
+  if (f === S.floor) crew('SC', 'rack', `scanning ${FLOORS[f].name}…`, 2500, true);
   let list;
   try { list = await scan(f); } catch (e) { log('err', `Scan failed on ${FLOORS[f].name}`, e.message, f); return; }
   const held = new Set(S.pos.map(p => p.id));
@@ -867,13 +888,15 @@ async function scoutInner(f) {
   if (!S.running) return;
   for (const c of list.filter(c => c.status === 'pass')) {
     if (S.pos.length >= 5 || S.pos.filter(p => p.floor === f).length >= S.rules.perFloor || S.cash < equity() * .05 || dayGuard()) break;
-    if (c.rules[6].ok == null) { crew('GK', 'radar', `${c.sym}: rug check…`, 2600); const rc = await rugCheck(c); c.rules = checkRules(c); c.passN = c.rules.filter(r => r.ok).length;
-      if (!rc.ok) { c.status = 'drop'; S.seen[key(c, 'd7')] = S.clock; log('rule', `Dropped ${c.sym}`, `rule 7 · ${rc.d}`, f); crew('GK', 'board', `${c.sym}: rug risk ✕`, 2800); continue; } }
+    if (c.rules[6].ok == null) { crew('RD', 'radar', `${c.sym}: rug check…`, 2600); const rc = await rugCheck(c); c.rules = checkRules(c); c.passN = c.rules.filter(r => r.ok).length;
+      if (!rc.ok) { c.status = 'drop'; S.seen[key(c, 'd7')] = S.clock; log('rule', `Dropped ${c.sym}`, `rule 7 · ${rc.d}`, f); crew('RD', 'board', `${c.sym}: rug risk ✕`, 2800); continue; } }
     crew('GK', 'board', `${c.sym}: 6/6 ✓`, 2600);
     const sig = pickStrategy(c, candlesNow(c)); c.sig = sig;
     if (!sig) { if (fresh(key(c, 'n'), 20)) { S.seen[key(c, 'n')] = S.clock; log('pass', `Passed ${c.sym}`, 'all checks pass · no strategy setup yet · on watch', f); } continue; }
-    crew('SC', 'screen', `${c.sym}: ${sig.n.toLowerCase()}`, 2600);
-    const an = await analyze(c, sig); an.final = Math.round(.55 * sig.s + .45 * an.score); c.an = an;
+    crew('ST', 'screen', `${c.sym}: ${sig.n.toLowerCase()}`, 2600);
+    const whale = c.vol5m * 12 > 2.5 * (c.vol1h || 1) && (bratio(c) ?? .6) > .55;
+    if (whale) { crew('WW', 'radar', `whale buys on ${c.sym}`, 3000); }
+    const an = await analyze(c, sig); an.final = Math.round(.55 * sig.s + .45 * an.score) + (whale ? 5 : 0); c.an = an; if (whale) an.reason = 'whale flow +5 · ' + an.reason;
     const need = S.p[f].minScore + (riskOff(f) ? 8 : 0);
     crew('GR', 'screen', `${c.sym}: score ${an.final}`, 3200);
     if (an.final >= need) { buy(c, an, sig); c.status = 'buy'; }
@@ -923,7 +946,8 @@ function ghost(i, col) {
 }
 // ---------- the AI crew: they walk to where the work is ----------
 const DESKS = [[250, 300], [420, 300], [590, 300], [250, 405], [420, 405], [590, 405]];
-const HOME = i => [DESKS[i][0] + (i % 2 ? 128 : -14), DESKS[i][1] + 70];
+const EXTRA = [[150, 300], [700, 470], [330, 500], [560, 500], [860, 485], [300, 255], [610, 255], [200, 240], [120, 470], [760, 200]];
+const HOME = i => i < 5 ? [DESKS[i][0] + (i % 2 ? 128 : -14), DESKS[i][1] + 70] : EXTRA[(i - 5) % EXTRA.length];
 const SPOTS = {rack: [865, 340], board: [815, 160], screen: [456, 285], radar: [745, 430], rocket: [745, 320]};
 const CREW = TEAM.map((t, i) => { const [x, y] = HOME(i); return {k: t.k, x, y, tx: x, ty: y, say: '', until: 0, busy: 0, face: 1}; });
 function crew(k, spot, say, ms = 3200, soft) {
@@ -1047,7 +1071,7 @@ function render() {
   $('mainSym').textContent = top ? top.sym : '…';
   $('mainChg').textContent = top ? pct(top.h1) : ''; $('mainChg').className = top ? cls(top.h1) : '';
   // scanner
-  $('scanN').textContent = `${list.length} scanned`;
+  $('scanN').textContent = `${list.length} scanned · ${list.filter(c => ['pass', 'buy', 'held'].includes(c.status)).length} passed · ${list.filter(c => c.sig).length} setups · ${list.filter(c => c.status === 'buy' || c.status === 'held').length} bought`;
   const qq = ($('srch').value || '').trim().toLowerCase(), W8 = S.watch || {}, shown = list.filter(c => !qq || c.sym.toLowerCase().includes(qq) || (c.name || '').toLowerCase().includes(qq)).sort((a, b) => !!W8[b.id] - !!W8[a.id]);
   setH($('scanList'), shown.length ? shown.slice(0, 12).map(c => `<button class="row${sel && sel.id === c.id ? ' sel' : ''}" data-id="${esc(c.id)}"><b><span class="star${W8[c.id] ? ' on' : ''}" data-star="${esc(c.id)}" role="button" aria-label="Watch">★</span> ${esc(c.sym)}</b><span class="st ${c.status}">${{buy: 'BOUGHT', held: 'HELD', pass: 'READY', drop: 'DROPPED', out: 'OUT', cool: 'COOLDOWN'}[c.status]}</span><span class="dots">${c.rules.map(r => `<i class="${r.ok ? 'ok' : r.ok == null ? 'wait' : ''}" title="Rule ${r.n}: ${esc(r.l)}"></i>`).join('')}</span><span class="${cls(c.h1)}" style="font-size:12px;white-space:nowrap">${pct(c.h1)}</span></button>`).join('') : `<p class="note">${qq ? 'No coins match “' + esc(qq) + '”.' : MODE.live ? 'Pulling live coins from ' + F.name + '…' : 'Scanning this floor…'}</p>`);
   // balance
@@ -1147,7 +1171,7 @@ function go(f, fromAuto) {
 }
 $('nav').innerHTML = '<a href="#overview" data-f="overview"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#2a2b34"/><g fill="#fff"><rect x="8" y="8" width="10" height="10" rx="2"/><rect x="22" y="8" width="10" height="10" rx="2"/><rect x="8" y="22" width="10" height="10" rx="2"/><rect x="22" y="22" width="10" height="10" rx="2"/></g></svg><span>All floors</span></a>' + FK.map(f => `<a href="#${f}" data-f="${f}"><svg viewBox="0 0 40 40">${logo(f, FLOORS[f].color)}</svg><span>${FLOORS[f].room}/4 ${FLOORS[f].name}</span><em class="badge" id="bd-${f}"></em></a>`).join('') +
   '<span class="sp"></span><button class="btn" id="autoBtn"></button><button class="btn" id="runBtn"></button><button class="btn" id="setBtn">Settings</button>';
-$('team').innerHTML = TEAM.map(t => `<span title="${t.n}: ${t.job}" style="border-color:${t.c};color:${t.c}">${t.k}</span>`).join('');
+$('team').innerHTML = TEAM.slice(0, 5).map(t => `<span title="${t.n}: ${t.job}" style="border-color:${t.c};color:${t.c}">${t.k}</span>`).join('') + `<span title="${esc(TEAM.slice(5).map(t => t.n + ': ' + t.job).join('\n'))}" style="width:auto;padding:0 8px;border-radius:99px">+${TEAM.length - 5}</span>`;
 $('filt').innerHTML = [['all', 'All'], ['trades', 'Trades'], ['rules', 'Rules'], ['learn', 'Lessons']].map(([k, l]) => `<button data-filt="${k}" aria-pressed="${k === filter}">${l}</button>`).join('');
 $('nav').addEventListener('click', e => { const a = e.target.closest('a[data-f]'); if (a) { e.preventDefault(); if (a.dataset.f === 'overview') { S.view = 'overview'; history.replaceState(null, '', '#overview'); render(); return; } S.auto = false; go(a.dataset.f); } });
 addEventListener('hashchange', () => { const f = location.hash.slice(1); if (f === 'overview') { S.view = 'overview'; render(); return; } if (FLOORS[f] && f !== S.floor) { S.auto = false; go(f); } });
@@ -1239,7 +1263,7 @@ const ro = new ResizeObserver(() => { drawEq(); drawAnalysis(); }); ro.observe($
 let lastSave = 0;
 function tick() {
   try {
-    if (!MODE.live) { simStep(); refreshQuotes(); scout(S.floor); } else S.clock = Date.now();
+    if (!MODE.live) { simStep(); refreshQuotes(); scout(S.floor).then(hunt); } else S.clock = Date.now();
     manageExits(); dayGuard();
     autoRotate();
     S.eq.push({t: S.clock, v: equity()}); if (S.eq.length > 600) S.eq.shift();
@@ -1251,7 +1275,7 @@ function tick() {
 }
 async function liveLoop() {
   try { await refreshQuotes(); } catch {}
-  scout(S.floor).then(() => { manageExits(); render(); }).catch(() => {});
+  scout(S.floor).then(() => { manageExits(); render(); hunt(); }).catch(() => {});
   setTimeout(liveLoop, 1000);
 }
 async function detect() {
