@@ -1,0 +1,32 @@
+name: Build UNDERTOW Windows app
+on:
+  push:
+    branches: [undertow-desk]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build portable exe
+        shell: bash
+        run: |
+          mkdir -p desktop/app
+          cp index.html desktop/app/index.html
+          cd desktop
+          npm install --no-audit --no-fund --save-dev electron@38 electron-builder@26
+          npx electron-builder --win portable --x64 --publish never
+      - name: Publish as the "undertow-latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: undertow-latest
+          target_commitish: undertow-desk
+          name: UNDERTOW Funding Desk (latest)
+          body: Download UNDERTOW-Funding-Desk.exe and double-click it. Paper trading only with a simulated $300, no keys and no real orders. Windows may warn the first time because the app is not signed; click More info, then Run anyway.
+          make_latest: false
+          files: desktop/dist/UNDERTOW-Funding-Desk.exe

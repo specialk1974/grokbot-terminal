@@ -1,0 +1,17 @@
+{
+  "name": "undertow-funding-desk",
+  "productName": "UNDERTOW Funding Desk",
+  "version": "1.0.0",
+  "description": "Funding-rate paper trading desk for Hyperliquid perps",
+  "main": "main.js",
+  "author": "specialk1974",
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "com.undertow.fundingdesk",
+    "productName": "UNDERTOW Funding Desk",
+    "files": ["main.js", "preload.js", "package.json", "app/**"],
+    "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "signAndEditExecutable": false },
+    "portable": { "artifactName": "UNDERTOW-Funding-Desk.exe" },
+    "directories": { "output": "dist" }
+  }
+}

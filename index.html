@@ -325,6 +325,7 @@ const M={ctx:{},watch:[],hist:{},oi:{},mids:{},candles:{},prem:{},state:{},focus
 try{const f=localStorage.getItem(KEY+'.focus');if(f)M.focus=f}catch(e){}
 
 async function info(body){
+  if(window.undertow&&window.undertow.info)return window.undertow.info(body);
   const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
 }

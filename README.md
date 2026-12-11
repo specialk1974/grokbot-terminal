@@ -9,3 +9,8 @@ A browser terminal that watches Hyperliquid perpetual futures and paper-trades a
 - Paper account starts at $300. No keys, no real orders. Runs while the page is open.
 
 Open `index.html` in any browser, or use the hosted link.
+
+## Windows app
+Download `UNDERTOW-Funding-Desk.exe` from the [undertow-latest release](https://github.com/specialk1974/grokbot-terminal/releases/tag/undertow-latest) and double-click it. It's one portable file, with no install.
+The app isn't code-signed, so Windows may show "Windows protected your PC" the first time: click **More info**, then **Run anyway**.
+Every push to the `undertow-desk` branch rebuilds it.
